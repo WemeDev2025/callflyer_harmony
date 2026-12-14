@@ -18,13 +18,13 @@
         "name": "release",
         "type": "HarmonyOS",
         "material": {
-          "storeFile": "/Users/zhaojing/Downloads/callflyerRealease.p12",
-          "storePassword": "0000001818C297F8E617CEC74EA1919E4A1FF9E9178C8540089F7CA7EECF3CC3EC148F0064859B5A",
-          "keyAlias": "callflyerRealease",
-          "keyPassword": "00000018A65859D66CAC385AF4B7CE3124D9A66F9C1B70DC2C2DCD7E5E407BC33347945679B9E288",
+          "certpath": "/Users/zhaojing/signing/certs/wemedev/wemedevrelease.cer",
+          "keyAlias": "wemedevrelease",
+          "keyPassword": "00000018DEDC954248F1A8C6B6A419F3E169EE47242533E805F52FE12B0E900113886D65DA3D7E45",
+          "profile": "/Users/zhaojing/signing/profiles/callflyer/callflyer-release.p7b",
           "signAlg": "SHA256withECDSA",
-          "profile": "/Users/zhaojing/Downloads/callflyerRealeaseRelease.p7b",
-          "certpath": "/Users/zhaojing/Downloads/callflyerRealease.cer"
+          "storeFile": "/Users/zhaojing/signing/certs/wemedev/wemedevrelease.p12",
+          "storePassword": "00000018DD58536FDE3E27D1629DC083AE2D83B4619EFE916BAED3CFE2E8D098DB9BDF08BE5EBFB8"
         }
       }
     ],
