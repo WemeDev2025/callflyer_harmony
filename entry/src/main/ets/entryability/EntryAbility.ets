@@ -158,9 +158,9 @@ export default class EntryAbility extends UIAbility {
       win.setWindowBackgroundColor(bgColor);
       // 隐藏底部导航栏
       win.setSpecificSystemBarEnabled('navigationIndicator', false);
-      // 状态栏透明，内容延伸
+      // 默认状态栏用页面底色（非全屏浏览）：开屏页会自己改成透明，普通页面沿用这个不透明底色
       win.setWindowSystemBarProperties({
-        statusBarColor: '#00000000',
+        statusBarColor: bgColor,
         statusBarContentColor: colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ? '#FFFFFF' : '#14233a'
       });
     });

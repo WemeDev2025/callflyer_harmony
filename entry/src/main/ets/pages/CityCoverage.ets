@@ -40,11 +40,11 @@ struct CityCoverage {
   }
 
   aboutToDisappear() {
-    // 恢复状态栏透明
+    // 恢复成页面底色（保持非全屏观感）
     try {
       window.getLastWindow(getContext(this)).then((win) => {
         win.setWindowSystemBarProperties({
-          statusBarColor: '#00000000',
+          statusBarColor: this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ? '#121212' : '#E7F8FC',
           statusBarContentColor: this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ? '#FFFFFF' : '#14233a'
         });
       });
@@ -121,7 +121,7 @@ struct CityCoverage {
         Scroll(this.scroller) {
           Column() {
             // 占位，撑开搜索栏以下的空间
-            Blank().height(8)
+            Blank().height(12)
 
             if (this.loading) {
               Column() {
@@ -300,11 +300,12 @@ struct CityCoverage {
         .align(Alignment.Top)
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
+        .clip(true)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
       }
       .width('100%')
       .height('100%')
-      .position({ y: 56 })
+      .position({ y: 64 })
       .hideBackButton(true)
       .backgroundColor('#00000000')
       .titleBar({
@@ -324,7 +325,6 @@ struct CityCoverage {
       )
       .titleMode(HdsNavigationTitleMode.MINI)
       .bindToScrollable([this.scroller])
-      .expandSafeArea([SafeAreaType.SYSTEM])
 
       // 搜索栏 - 放 Stack 最后确保在最上层，水平居中
       Column() {

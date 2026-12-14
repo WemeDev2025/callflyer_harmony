@@ -150,11 +150,13 @@ struct ReferralLeaderboard {
 
   aboutToAppear() {
     this.loadLeaderboard();
-    // 设置状态栏透明，让顶部图片延伸上去
+    // 状态栏用页面底色，内容是安全区内开始（不再让顶部图片钻到状态栏下面）
     try {
       window.getLastWindow(getContext(this)).then((win) => {
+        const isDark = this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
         win.setWindowSystemBarProperties({
-          statusBarColor: '#00000000'
+          statusBarColor: isDark ? '#FF121212' : '#FFE7F8FC',
+          statusBarContentColor: isDark ? '#E5FFFFFF' : '#E5020202'
         });
       });
     } catch (e) {}
@@ -315,7 +317,6 @@ struct ReferralLeaderboard {
             .height(200)
             .backgroundImage('https://wetofly.com/data/image/pic_top.webp')
             .backgroundImageSize(ImageSize.Cover)
-            .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
 
           // 榜单卡片容器
           Column() {
@@ -362,7 +363,7 @@ struct ReferralLeaderboard {
       .width('100%')
       .scrollBar(BarState.Off)
       .align(Alignment.Top)
-      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
 
       if (this.showCopySuccess) {
         Column() {
@@ -379,6 +380,6 @@ struct ReferralLeaderboard {
     .width('100%')
     .height('100%')
     .clip(false)
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 }
