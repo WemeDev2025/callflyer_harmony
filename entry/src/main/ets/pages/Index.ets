@@ -651,7 +651,7 @@ struct Index {
       buttons: [
         {
           value: '《用户协议》',
-          fontColor: $r('app.color.accent_green'),
+          fontColor: $r('app.color.primary_color'),
           action: () => {
             // 弹窗随按钮关闭，返回本页时 onPageShow 会自动再弹
             this.isDialogOpened = false;
@@ -660,7 +660,7 @@ struct Index {
         },
         {
           value: '《隐私政策》',
-          fontColor: $r('app.color.accent_green'),
+          fontColor: $r('app.color.primary_color'),
           action: () => {
             this.isDialogOpened = false;
             router.pushUrl({ url: 'pages/PrivacyPolicy' });
