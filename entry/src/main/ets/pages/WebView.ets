@@ -15,12 +15,13 @@ struct WebView {
       this.url = params['url'] || '';
       this.title = params['title'] || this.extractDomain(this.url);
     }
-    // 全屏沉浸：隐藏导航栏 + 透明状态栏
+    // 隐藏底部导航提示条；顶部保留安全区（不再让网页顶到状态栏下）
     window.getLastWindow(getContext(this)).then((win) => {
       win.setSpecificSystemBarEnabled('navigationIndicator', false);
+      // 页面底色是深色 #1a1a1a：状态栏给同色底 + 白色文字，且不再让网页顶到状态栏下面
       win.setWindowSystemBarProperties({
-        statusBarColor: '#00000000',
-        statusBarContentColor: '#000000'
+        statusBarColor: '#1A1A1A',
+        statusBarContentColor: '#E5FFFFFF'
       });
     });
   }
@@ -67,7 +68,6 @@ struct WebView {
             console.info('【WebView】地理位置请求, origin: ' + event.origin);
             event.geolocation.invoke(event.origin, true, false);
           })
-          .expandSafeArea([SafeAreaType.SYSTEM])
       } else {
         Column() {
           Text('无效的链接')
@@ -82,6 +82,5 @@ struct WebView {
     .width('100%')
     .height('100%')
     .backgroundColor('#1a1a1a')
-    .expandSafeArea([SafeAreaType.SYSTEM])
   }
 }
