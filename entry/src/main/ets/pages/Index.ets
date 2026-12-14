@@ -49,6 +49,14 @@ function formatDateShort(dateStr: string): string {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
+// 公司 + 职位合成一行，二者都有时用 · 连接，避免各占一行造成"无谓换行"
+function formatCompanyLine(company: string, position: string): string {
+  const c = (company || '').trim();
+  const p = (position || '').trim();
+  if (c && p) return c + ' · ' + p;
+  return c || p || '雇主';
+}
+
 // 截断昵称为最大12个字符
 function truncateNickname(name: string): string {
   if (!name) return '';
@@ -340,7 +348,8 @@ struct Index {
   // 今日有空
   @State standbyItems: StandbyItem[] = [];
   @State standbyIsJoined: boolean = false;
-  @State standbyOpacity: number = 1;
+  // 首次加载是否已完成（未完成时显示骨架，避免先渲染占位卡再被真实数据替换造成闪烁）
+  @State standbyLoaded: boolean = false;
   @State standbyLoading: boolean = false;
   @State expandedStandbyItem: StandbyItem | null = null;
   @State expandedPilotCardData: PilotCardData | null = null;
@@ -1606,11 +1615,8 @@ struct Index {
 
       // 始终更新列表，确保 viewCount 等实时数据刷新
       this.standbyItems = result.items;
-      // 渐显动画
-      this.standbyOpacity = 0;
-      setTimeout(() => {
-        this.standbyOpacity = 1;
-      }, 50);
+      // 只在首次填充时切换骨架 → 内容，之后刷新直接原地更新，不再整块重新淡入
+      this.standbyLoaded = true;
       // 检查当前用户是否在等待列表中
       const currentUser = AuthService.getCurrentUser();
       const myOpenid = currentUser?.openId || '';
@@ -1622,6 +1628,7 @@ struct Index {
         this.standbyItems = [];
         this.standbyIsJoined = false;
       }
+      this.standbyLoaded = true;
     }
     // 获取屏幕尺寸（转换为vp）
     try {
@@ -2395,7 +2402,17 @@ struct Index {
       Column() {
         // 横向滚动卡片列表（渐显动画）
         List() {
-          if (this.standbyItems.length > 0) {
+          if (!this.standbyLoaded) {
+            // 首次加载骨架：与真实卡片等宽等高，加载完成后原地替换，不产生二次跳动
+            ListItem() {
+              Column()
+                .width(150)
+                .height('100%')
+                .margin({ right: 11 })
+                .backgroundColor($r('app.color.card_bg_secondary'))
+                .borderRadius(9)
+            }
+          } else if (this.standbyItems.length > 0) {
             ForEach(this.standbyItems, (item: StandbyItem) => {
             ListItem() {
               Column() {
@@ -2529,8 +2546,6 @@ struct Index {
         .padding({ left: 10, right: 10 })
         .clip(true)
       }
-      .opacity(this.standbyOpacity)
-      .animation({ duration: 200, curve: Curve.EaseOut })
       .width('90%')
       .padding({ top: 8, bottom: 8 })
       .backgroundColor($r('app.color.card_bg'))
@@ -3850,29 +3865,19 @@ struct Index {
                       .fontSize(12)
                       .fontColor($r('app.color.text_body'))
                       .margin({ left: 8 })
+                      .flexShrink(0)
                   }
                   .width('100%')
                   .alignItems(VerticalAlign.Top)
 
-                  // 公司、职位各占一整行，宽度用满整列
-                  if (order.profile.company) {
-                    Text(order.profile.company)
-                      .fontSize(12)
-                      .fontColor($r('app.color.text_body'))
-                      .margin({ top: 2 })
-                  }
-                  if (order.profile.position) {
-                    Text(order.profile.position)
-                      .fontSize(12)
-                      .fontColor($r('app.color.text_body'))
-                      .margin({ top: 2 })
-                  }
-                  if (!order.profile.company && !order.profile.position) {
-                    Text('雇主')
-                      .fontSize(12)
-                      .fontColor($r('app.color.text_body'))
-                      .margin({ top: 2 })
-                  }
+                  // 公司 + 职位合并成一行，占满整列宽度；确实超长才省略，不提前换行
+                  Text(formatCompanyLine(order.profile.company, order.profile.position))
+                    .fontSize(12)
+                    .fontColor($r('app.color.text_body'))
+                    .margin({ top: 2 })
+                    .width('100%')
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
                 }
                 .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
