@@ -352,10 +352,13 @@ struct ImagePreviewDialog {
   aboutToAppear() {
     this.currentIndex = this.startIndex;
     this.initModels();
-    // 设置状态栏字体为白色
+    // 看图是纯黑底：状态栏也压成黑色 + 白色图标，避免浅色状态栏压在大图上
     try {
       window.getLastWindow(getContext(this)).then((win) => {
-        win.setWindowSystemBarProperties({ statusBarContentColor: '#FFFFFF' });
+        win.setWindowSystemBarProperties({
+          statusBarColor: '#FF000000',
+          statusBarContentColor: '#FFFFFF'
+        });
       });
     } catch (e) {}
   }
@@ -363,8 +366,10 @@ struct ImagePreviewDialog {
   aboutToDisappear() {
     try {
       window.getLastWindow(getContext(this)).then((win) => {
+        // 关闭时把状态栏还原成页面底色，深浅色各自适配
         const isDark = this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
         win.setWindowSystemBarProperties({
+          statusBarColor: isDark ? '#FF121212' : '#FFE7F8FC',
           statusBarContentColor: isDark ? '#FFFFFF' : '#14233a'
         });
       });
