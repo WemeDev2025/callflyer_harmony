@@ -443,6 +443,22 @@ struct CertifiedUsers {
                 .width('100%')
                 .scrollable(ScrollDirection.Horizontal)
                 .scrollBar(BarState.Off)
+            } else {
+              // 标签还没到：用同高度的骨架 pill 占位，页面不塌、也不闪出单独的「记录」
+              Row() {
+                ForEach([76, 96, 88, 64], (w: number) => {
+                  Row()
+                    .width(w)
+                    .height(30)
+                    .borderRadius(15)
+                    .backgroundColor($r('app.color.card_bg'))
+                    .margin({ right: 8 })
+                    .opacity(this.skeletonShimmer ? 1 : 0.5)
+                    .animation({ duration: 300 })
+                })
+              }
+              .width('100%')
+              .padding({ left: 4, right: 4, top: 10, bottom: 10 })
             }
           }
           .width('100%')
