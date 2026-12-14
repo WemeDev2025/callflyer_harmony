@@ -3836,51 +3836,47 @@ struct Index {
                   .borderRadius(22.5)
                   .backgroundColor($r('app.color.avatar_placeholder'))
 
-                Row() {
-                  Column() {
+                Column() {
+                  // 第一行：昵称 + 右侧时间（时间只占这一行，不影响下面的公司行宽度）
+                  Row() {
                     Text(truncateNickname(order.profile.nickname || '匿名'))
                       .fontSize(15)
                       .fontWeight(600)
                       .fontColor($r('app.color.text_title'))
                       .maxLines(1)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    // 超长时按 3 行展示：昵称 / 公司 / 职位；公司这一行给足宽度，不省略直接显示全称
-                    if (order.profile.company) {
-                      Text(order.profile.company)
-                        .fontSize(12)
-                        .fontColor($r('app.color.text_body'))
-                        .margin({ top: 2 })
-                        .width('100%')
-                    }
-                    if (order.profile.position) {
-                      Text(order.profile.position)
-                        .fontSize(12)
-                        .fontColor($r('app.color.text_body'))
-                        .margin({ top: 2 })
-                        .maxLines(1)
-                        .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    }
-                    if (!order.profile.company && !order.profile.position) {
-                      Text('雇主')
-                        .fontSize(12)
-                        .fontColor($r('app.color.text_body'))
-                        .margin({ top: 2 })
-                    }
+                      .layoutWeight(1)
+                    Text(formatDateShort(order.createdAt))
+                      .fontSize(12)
+                      .fontColor($r('app.color.text_body'))
+                      .margin({ left: 8 })
                   }
-                  .alignItems(HorizontalAlign.Start)
-                  .layoutWeight(1)
+                  .width('100%')
+                  .alignItems(VerticalAlign.Top)
 
-                  Text(formatDateShort(order.createdAt))
-                    .fontSize(12)
-                    .fontColor($r('app.color.text_body'))
-                    .alignSelf(ItemAlign.Start)
-                    .flexShrink(0)
-                    .margin({ left: 8 })
+                  // 公司、职位各占一整行，宽度用满整列
+                  if (order.profile.company) {
+                    Text(order.profile.company)
+                      .fontSize(12)
+                      .fontColor($r('app.color.text_body'))
+                      .margin({ top: 2 })
+                  }
+                  if (order.profile.position) {
+                    Text(order.profile.position)
+                      .fontSize(12)
+                      .fontColor($r('app.color.text_body'))
+                      .margin({ top: 2 })
+                  }
+                  if (!order.profile.company && !order.profile.position) {
+                    Text('雇主')
+                      .fontSize(12)
+                      .fontColor($r('app.color.text_body'))
+                      .margin({ top: 2 })
+                  }
                 }
+                .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
                 .margin({ left: 14 })
-                .alignItems(VerticalAlign.Top)
-                .justifyContent(FlexAlign.SpaceBetween)
               }
               .width('100%')
               .alignItems(VerticalAlign.Center)
