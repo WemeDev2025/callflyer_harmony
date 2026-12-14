@@ -24,6 +24,10 @@ interface RoleOption {
   count?: number;
 }
 
+// 上一次拉到的标签（进程内缓存）：再次进入飞手库时标签能立刻渲染，
+// 不会出现只有「记录」一个 pill、随后标签才补上来的闪动
+let cachedRoleOptions: RoleOption[] = [];
+
 // 分享引导弹窗（定义在文件级别，避免 ArkTS strict mode 下 this 引用问题）
 @CustomDialog
 struct ShareGuideDialog {
@@ -84,7 +88,9 @@ struct CertifiedUsers {
   private skeletonTimer: number = -1;
 
   @State skeletonShimmer: boolean = false;
-  @State roleOptions: RoleOption[] = [];
+  @State roleOptions: RoleOption[] = cachedRoleOptions;
+  // 标签行是否可渲染：标签拿完（或失败）之前整行不显示，避免「记录」单独先出现
+  @State tagsReady: boolean = cachedRoleOptions.length > 0;
 
   scroller: Scroller = new Scroller();
   searchController: SearchController = new SearchController();
@@ -176,8 +182,8 @@ struct CertifiedUsers {
           value: tag.key,
           count: tag.count ?? 0
         } as RoleOption));
+        cachedRoleOptions = this.roleOptions;
         console.info('【加载标签】roleOptions:', JSON.stringify(this.roleOptions));
-        console.info('【加载标签】巡检的value:', JSON.stringify(this.roleOptions.find(t => t.label === '巡检')));
       } else {
         console.info('【加载标签】tags为空或格式异常');
         this.roleOptions = [];
@@ -185,6 +191,9 @@ struct CertifiedUsers {
     } catch (err) {
       console.error('【加载标签失败】', JSON.stringify(err));
       this.roleOptions = [];
+    } finally {
+      // 无论成功失败都放行标签行：失败时只剩「记录」，仍可进入联系记录
+      this.tagsReady = true;
     }
   }
 
@@ -398,41 +407,43 @@ struct CertifiedUsers {
             .backgroundColor($r('app.color.card_bg'))
             .borderRadius(22)
 
-            // 标签行
-            Scroll() {
-              Row() {
-                ForEach(this.roleOptions, (option: RoleOption) => {
-                  Text(option.label + (option.count !== undefined ? '(' + option.count + ')' : ''))
+            // 标签行：等标签就绪再整体渲染，「记录」与其它标签一起出现
+            if (this.tagsReady) {
+                Scroll() {
+                Row() {
+                  ForEach(this.roleOptions, (option: RoleOption) => {
+                    Text(option.label + (option.count !== undefined ? '(' + option.count + ')' : ''))
+                      .fontSize(13)
+                      .fontColor(this.currentRole === option.value ? '#FFFFFF' : $r('app.color.text_title'))
+                      .fontWeight(FontWeight.Medium)
+                      .backgroundColor(this.currentRole === option.value ? $r('app.color.badge_green') : $r('app.color.card_bg'))
+                      .borderRadius(16)
+                      .padding({ left: 14, right: 14, top: 6, bottom: 6 })
+                      .margin({ right: 8 })
+                      .onClick(() => {
+                        this.handleRoleChange(option.value);
+                      })
+                  })
+
+                  // 记录按钮
+                  Text('记录')
                     .fontSize(13)
-                    .fontColor(this.currentRole === option.value ? '#FFFFFF' : $r('app.color.text_title'))
+                    .fontColor($r('app.color.text_title'))
                     .fontWeight(FontWeight.Medium)
-                    .backgroundColor(this.currentRole === option.value ? $r('app.color.badge_green') : $r('app.color.card_bg'))
+                    .backgroundColor($r('app.color.card_bg'))
                     .borderRadius(16)
                     .padding({ left: 14, right: 14, top: 6, bottom: 6 })
                     .margin({ right: 8 })
                     .onClick(() => {
-                      this.handleRoleChange(option.value);
+                      router.pushUrl({ url: 'pages/ContactLog' });
                     })
-                })
-
-                // 记录按钮
-                Text('记录')
-                  .fontSize(13)
-                  .fontColor($r('app.color.text_title'))
-                  .fontWeight(FontWeight.Medium)
-                  .backgroundColor($r('app.color.card_bg'))
-                  .borderRadius(16)
-                  .padding({ left: 14, right: 14, top: 6, bottom: 6 })
-                  .margin({ right: 8 })
-                  .onClick(() => {
-                    router.pushUrl({ url: 'pages/ContactLog' });
-                  })
-              }
-              .padding({ left: 4, right: 4, top: 10, bottom: 10 })
+                }
+                .padding({ left: 4, right: 4, top: 10, bottom: 10 })
+                }
+                .width('100%')
+                .scrollable(ScrollDirection.Horizontal)
+                .scrollBar(BarState.Off)
             }
-            .width('100%')
-            .scrollable(ScrollDirection.Horizontal)
-            .scrollBar(BarState.Off)
           }
           .width('100%')
           .padding({ top: 12, bottom: 0 })

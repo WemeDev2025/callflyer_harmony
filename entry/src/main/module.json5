@@ -10,6 +10,13 @@
     "deliveryWithInstall": true,
     "installationFree": true,
     "pages": "$profile:main_pages",
+    "metadata": [
+      {
+        // 开启应用级沉浸光感系统材质（AlertDialog / Toast 等生效，须在 entry 模块声明）
+        "name": "ohos.arkui.UIMaterial.state",
+        "value": "enable"
+      }
+    ],
     "abilities": [
       {
         "name": "EntryAbility",

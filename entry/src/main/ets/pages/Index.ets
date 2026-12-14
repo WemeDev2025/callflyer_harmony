@@ -16,7 +16,7 @@ import curves from '@ohos.curves';
 import { imagePreview } from '../components/imagepreview/ImagePreview';
 import window from '@ohos.window';
 import { HdsNavigation, HdsNavigationTitleMode } from '@kit.UIDesignKit';
-import { LengthMetrics, matrix4 } from '@kit.ArkUI';
+import { LengthMetrics, matrix4, uiMaterial } from '@kit.ArkUI';
 import { PilotCard, PilotCardData } from '../components/PilotCard';
 import http from '@ohos.net.http';
 import photoAccessHelper from '@ohos.file.photoAccessHelper';
@@ -251,80 +251,6 @@ struct StandbyPilotCardDialog {
   }
 }
 
-// 协议确认弹窗
-@CustomDialog
-struct AgreementDialog {
-  controller: CustomDialogController;
-  onAccept: () => void = () => {};
-  onViewAgreement: () => void = () => {};
-  onViewPrivacy: () => void = () => {};
-
-  build() {
-    Column() {
-      Text('欢迎使用')
-        .fontSize(22)
-        .fontWeight(600)
-        .fontColor($r('app.color.text_primary'))
-        .margin({ top: 24 })
-
-      Text('欢迎使用呼叫飞手！为了向您提供更好的服务，请您仔细阅读并同意以下协议：')
-        .fontSize(14)
-        .fontColor($r('app.color.text_body'))
-        .textAlign(TextAlign.Center)
-        .margin({ top: 16 })
-
-      Row() {
-        Text('《用户协议》')
-          .fontSize(14)
-          .fontColor($r('app.color.accent_green'))
-          .onClick(() => {
-            this.controller.close();
-            this.onViewAgreement();
-          })
-        Text('和')
-          .fontSize(14)
-          .fontColor($r('app.color.text_body'))
-        Text('《隐私政策》')
-          .fontSize(14)
-          .fontColor($r('app.color.accent_green'))
-          .onClick(() => {
-            this.controller.close();
-            this.onViewPrivacy();
-          })
-      }
-      .margin({ top: 16 })
-
-      Row() {
-        Button('拒绝')
-          .width('45%')
-          .height(44)
-          .fontSize(16)
-          .backgroundColor($r('app.color.card_bg_secondary'))
-          .fontColor($r('app.color.text_body'))
-          .borderRadius(22)
-          .onClick(() => {
-            promptAction.showToast({ message: '您需要同意用户协议和隐私政策才能使用本服务' });
-          })
-
-        Button('同意')
-          .width('45%')
-          .height(44)
-          .fontSize(16)
-          .backgroundColor($r('app.color.accent_green'))
-          .fontColor('#FFFFFF')
-          .borderRadius(22)
-          .onClick(() => {
-            this.controller.close();
-            this.onAccept();
-          })
-      }
-      .width('100%')
-      .margin({ top: 24, bottom: 16 })
-      .justifyContent(FlexAlign.SpaceBetween)
-    }
-    .padding(24)
-  }
-}
 
 
 @Entry
@@ -441,13 +367,8 @@ struct Index {
   private lastRewardSlotRefreshTime: number = 0;  // 上次奖励位刷新时间（防抖）
   private pageHideTime: number = 0;  // 页面隐藏时间
 
-  // 协议弹窗控制器
-  agreementDialogController: CustomDialogController | null = null;
-  // 协议弹窗是否已显示（防止重复显示）
-  private agreementDialogShown: boolean = false;
-  // 协议弹窗是否已打开（防止 onPageShow 重复调用 open）
+  // 协议弹窗是否已打开（防止 onPageShow 重复弹出）
   private isDialogOpened: boolean = false;
-  // 是否正在查看协议（从协议页返回时需要重新显示弹窗）
 
   // ─── 开屏广告（已移至 SplashPage，Index 只负责首次安装后写缓存）────────────
 
@@ -464,8 +385,7 @@ struct Index {
       console.info('获取屏幕尺寸失败，使用默认值');
     }
 
-    // 检查是否首次启动需要显示协议弹窗
-    this.checkAgreementStatus();
+    // 协议弹窗统一在 onPageShow 里弹（aboutToAppear 阶段 UIContext 还未就绪，系统弹窗会弹不出来）
 
     // 初始化渐变颜色
     this.updateMarqueeGradient();
@@ -531,25 +451,11 @@ struct Index {
     }
   }
 
-  // 页面每次显示时触发（包括首次显示和从协议页返回）
+  // 页面每次显示时触发（含首次显示和从协议页返回）
   onPageShow() {
-    console.info('【协议检查】onPageShow called, controller=' + (this.agreementDialogController !== null) + ', opened=' + this.isDialogOpened);
-    // 只要协议未同意，就确保弹窗处于打开状态（含从协议页返回的场景）
-    const accepted = AppStorage.get<string>(KEY_AGREEMENT_ACCEPTED);
-    console.info('【协议检查】onPageShow accepted=' + accepted);
-    if (!accepted && !this.isDialogOpened) {
-      // agreementDialogController 为 null 说明弹窗还未创建（首次由 checkAgreementStatus 创建）
-      // 不为 null 说明是从协议页返回，弹窗被 close 了，需要重新 open
-      if (this.agreementDialogController) {
-        console.info('【协议检查】onPageShow 调用 open');
-        this.agreementDialogController.open();
-        this.isDialogOpened = true;
-      } else {
-        console.info('【协议检查】onPageShow controller 为 null，不操作');
-      }
-    } else if (this.isDialogOpened) {
-      console.info('【协议检查】onPageShow 弹窗已打开，跳过');
-    }
+    console.info('【协议检查】onPageShow called, opened=' + this.isDialogOpened);
+    // 未同意就弹窗；从协议页返回时弹窗已随按钮关闭，这里会自动再弹一次
+    this.checkAgreementStatus();
   }
 
   // 手机号脱敏
@@ -706,101 +612,130 @@ struct Index {
     this.userInfo = AuthService.getCurrentUser();
   }
 
-  // 检查协议状态，首次显示协议弹窗
+  // 检查协议状态，未同意则弹出协议弹窗
   checkAgreementStatus() {
-    console.info('【协议检查】checkAgreementStatus called, shown=' + this.agreementDialogShown);
-    // 防止重复显示弹窗
-    if (this.agreementDialogShown) {
-      console.info('【协议检查】已显示过，直接返回');
+    console.info('【协议检查】checkAgreementStatus called, opened=' + this.isDialogOpened);
+    if (this.isDialogOpened) {
       return;
     }
     try {
       const storage = AppStorage.get<string>(KEY_AGREEMENT_ACCEPTED);
       console.info('【协议检查】storage=' + storage);
       if (!storage) {
-        // 首次启动，显示协议弹窗
-        this.agreementDialogShown = true;
-        console.info('【协议检查】调用 showAgreementDialog');
         this.showAgreementDialog();
       }
     } catch (e) {
-      // 出错也显示弹窗
-      this.agreementDialogShown = true;
-      console.info('【协议检查】异常，调用 showAgreementDialog');
+      // 出错也弹窗，避免未同意协议就放行
+      console.info('【协议检查】异常，仍然弹出协议弹窗');
       this.showAgreementDialog();
     }
   }
 
-  // 显示协议弹窗
+  // 显示协议弹窗：系统 AlertDialog + 沉浸光感材质（不再自绘 CustomDialog）
   showAgreementDialog() {
-    console.info('【协议检查】showAgreementDialog start, controller=' + (this.agreementDialogController !== null));
-    // 防止重复创建
-    if (this.agreementDialogController !== null) {
-      console.info('【协议检查】controller 已存在，直接返回');
+    if (this.isDialogOpened) {
+      console.info('【协议检查】弹窗已打开，直接返回');
       return;
     }
-    console.info('【协议检查】创建新 CustomDialogController');
-    this.agreementDialogController = new CustomDialogController({
-      builder: AgreementDialog({
-        onAccept: () => {
-          console.info('【协议检查】onAccept 被调用');
-          // 关闭弹窗
-          this.agreementDialogController = null;
-          this.isDialogOpened = false;
-          console.info('【协议检查】controller 已置为 null');
-          // 同步写入 Preferences（进程强杀后仍可恢复），同时更新 AppStorage
-          try {
-            const prefs = dataPreferences.getPreferencesSync(getContext(this), { name: PREFS_NAME });
-            prefs.putSync(KEY_AGREEMENT_ACCEPTED, 'true');
-            prefs.flushSync();
-          } catch (e) {
-            hilog.error(0x0000, 'Agreement', '写入 Preferences 失败: ' + JSON.stringify(e));
-          }
-          AppStorage.set<string>(KEY_AGREEMENT_ACCEPTED, 'true');
-          // 重置标志，允许下次重新显示（如从设置页返回）
-          this.agreementDialogShown = false;
-          // 隐私协议同意后，执行登录并加载数据
-          this.handleLogin().then(() => {
-            if (!visitReported) {
-              visitReported = true;
-              const user = AuthService.getCurrentUser();
-              reportVisit(user?.openId || '').catch((e: Error) => {
-                console.info('【访问上报失败】', e.message);
-              });
-            }
-            this.loadOrders();
-            this.loadStandby();
-            this.loadRewardSlotStatus();
-          });
-          const token = AppStorage.get<string>('authToken');
-          const user = AuthService.getCurrentUser();
-          if (token && user && user.openId && (!user.displayName || !user.avatar)) {
-            this.fetchAndUpdateUserProfile(user.openId, token);
-          }
-          // 隐私协议同意后，请求通知权限
-          this.requestNotificationPermissionAfterAccept();
-        },
-        onViewAgreement: () => {
-          // 标记弹窗已关闭，返回时可以重新打开
-          this.isDialogOpened = false;
-          router.pushUrl({ url: 'pages/UserAgreement' });
-        },
-        onViewPrivacy: () => {
-          // 标记弹窗已关闭，返回时可以重新打开
-          this.isDialogOpened = false;
-          router.pushUrl({ url: 'pages/PrivacyPolicy' });
-        }
-      }),
-      customStyle: false,
-      alignment: DialogAlignment.Center,
-      maskColor: 'rgba(0, 0, 0, 0.6)',
-      openAnimation: { duration: 300 },
-      closeAnimation: { duration: 300 }
-    });
-    console.info('【协议检查】调用 controller.open()');
-    this.agreementDialogController.open();
     this.isDialogOpened = true;
-    console.info('【协议检查】controller.open() 返回');
+    console.info('【协议检查】getUIContext().showAlertDialog 弹出协议弹窗');
+    this.getUIContext().showAlertDialog({
+      title: '欢迎使用呼叫飞手',
+      message: '为了向您提供更好的服务，请您阅读并同意以下协议：',
+      autoCancel: false,
+      alignment: DialogAlignment.Center,
+      systemMaterial: this.agreementMaterial(),
+      buttonDirection: DialogButtonDirection.VERTICAL,
+      buttons: [
+        {
+          value: '《用户协议》',
+          fontColor: $r('app.color.accent_green'),
+          action: () => {
+            // 弹窗随按钮关闭，返回本页时 onPageShow 会自动再弹
+            this.isDialogOpened = false;
+            router.pushUrl({ url: 'pages/UserAgreement' });
+          }
+        },
+        {
+          value: '《隐私政策》',
+          fontColor: $r('app.color.accent_green'),
+          action: () => {
+            this.isDialogOpened = false;
+            router.pushUrl({ url: 'pages/PrivacyPolicy' });
+          }
+        },
+        {
+          value: '不同意',
+          fontColor: $r('app.color.text_secondary'),
+          action: () => {
+            this.isDialogOpened = false;
+            promptAction.showToast({ message: '您需要同意用户协议和隐私政策才能使用本服务' });
+            // 不同意不能使用：稍后重新弹出，保持“只有同意才放行”的旧行为
+            setTimeout(() => {
+              this.showAgreementDialog();
+            }, 300);
+          }
+        },
+        {
+          value: '同意并继续',
+          fontColor: $r('app.color.accent_green'),
+          primary: true,
+          action: () => {
+            this.isDialogOpened = false;
+            this.onAgreementAccepted();
+          }
+        }
+      ]
+    } as AlertDialogParamWithOptions);
+    console.info('【协议检查】showAlertDialog 已调用');
+  }
+
+  // 沉浸光感材质：系统/设备不支持时返回 undefined，弹窗自动退回默认样式（不设 backgroundColor/border/shadow，交给材质）
+  private agreementMaterial(): SystemUiMaterial | undefined {
+    try {
+      if (uiMaterial.isImmersiveMaterialSupported()) {
+        console.info('【材质】沉浸光感可用, state=' + uiMaterial.getMaterialInfo().state);
+        return new uiMaterial.ImmersiveMaterial();
+      }
+      console.info('【材质】当前设备不支持沉浸光感，使用默认弹窗样式');
+    } catch (e) {
+      console.info('【材质】沉浸光感不可用: ' + JSON.stringify(e));
+    }
+    return undefined;
+  }
+
+  // 同意协议后的既有流程：落盘 + 登录 + 首次数据加载
+  private onAgreementAccepted() {
+    console.info('【协议检查】同意协议');
+    // 同步写入 Preferences（进程强杀后仍可恢复），同时更新 AppStorage
+    try {
+      const prefs = dataPreferences.getPreferencesSync(getContext(this), { name: PREFS_NAME });
+      prefs.putSync(KEY_AGREEMENT_ACCEPTED, 'true');
+      prefs.flushSync();
+    } catch (e) {
+      hilog.error(0x0000, 'Agreement', '写入 Preferences 失败: ' + JSON.stringify(e));
+    }
+    AppStorage.set<string>(KEY_AGREEMENT_ACCEPTED, 'true');
+    // 协议同意后，执行登录并加载数据
+    this.handleLogin().then(() => {
+      if (!visitReported) {
+        visitReported = true;
+        const user = AuthService.getCurrentUser();
+        reportVisit(user?.openId || '').catch((e: Error) => {
+          console.info('【访问上报失败】', e.message);
+        });
+      }
+      this.loadOrders();
+      this.loadStandby();
+      this.loadRewardSlotStatus();
+    });
+    const token = AppStorage.get<string>('authToken');
+    const user = AuthService.getCurrentUser();
+    if (token && user && user.openId && (!user.displayName || !user.avatar)) {
+      this.fetchAndUpdateUserProfile(user.openId, token);
+    }
+    // 协议同意后，请求通知权限
+    this.requestNotificationPermissionAfterAccept();
   }
 
   async handleLogin() {
