@@ -307,6 +307,9 @@ struct ReferralLeaderboard {
       });
   }
 
+  // 大图预览时窗口切沉浸，页面整体上移的安全区高度由这里补回来，页面不挪位
+  @StorageLink('previewPageShiftVp') previewPageShiftVp: number = 0;
+
   build() {
     Stack() {
       Scroll() {
@@ -381,5 +384,6 @@ struct ReferralLeaderboard {
     .height('100%')
     .clip(false)
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
+    .offset({ y: this.previewPageShiftVp })
   }
 }

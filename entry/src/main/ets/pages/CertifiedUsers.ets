@@ -354,6 +354,9 @@ struct CertifiedUsers {
     return data;
   }
 
+  // 大图预览时窗口切沉浸，页面整体上移的安全区高度由这里补回来，页面不挪位
+  @StorageLink('previewPageShiftVp') previewPageShiftVp: number = 0;
+
   build() {
     Stack() {
       Column()
@@ -667,6 +670,7 @@ struct CertifiedUsers {
     .width('100%')
     .height('100%')
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    .offset({ y: this.previewPageShiftVp })
   }
 
   @Builder

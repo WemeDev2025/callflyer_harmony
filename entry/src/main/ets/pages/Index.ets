@@ -281,6 +281,8 @@ struct Index {
   @State imageList: BannerItem[] = [];
   @State currentIndex: number = 0;
   @State bannerLoaded: boolean = false;
+  // 奖励位运营数据：默认隐藏，长按曝光按钮 2 秒后显示 3 秒再自动隐藏
+  @State bannerStatsVisible: boolean = false;
   @State bannerOpacity: number = 1;
   @State autoplay: boolean = true;
 
@@ -373,6 +375,8 @@ struct Index {
 
   @State statusBarHeight: number = 0;
   private bannerLoadedOnce: boolean = false;  // 轮播图是否已首次加载
+  private bannerStatsTimer: number = -1;      // 运营数据自动隐藏定时器
+  private bannerLastLongPressAt: number = 0;  // 上次长按时间（用于抑制长按后的误点击）
   private lastRewardSlotRefreshTime: number = 0;  // 上次奖励位刷新时间（防抖）
   private pageHideTime: number = 0;  // 页面隐藏时间
 
@@ -649,8 +653,9 @@ struct Index {
     console.info('【协议检查】getUIContext().showAlertDialog 弹出协议弹窗');
     this.getUIContext().showAlertDialog({
       title: '欢迎使用呼叫飞手',
-      message: '呼叫飞手帮雇主就近找到持证飞手，也帮飞手接到身边的任务。\n' +
-        '我们会用华为账号完成登录与身份识别，位置仅在使用附近飞手、附近任务时获取，不会后台持续定位；昵称、头像与联系方式只用于名片展示和双方联系。信息不用于服务之外，也不出售给第三方。',
+      message: '就近找持证飞手，接身边任务。\n' +
+        '华为账号用于登录识别，位置按需获取。\n' +
+        '信息不用于服务之外，不出售给第三方。',
       autoCancel: false,
       alignment: DialogAlignment.Center,
       systemMaterial: this.agreementMaterial(),
@@ -1607,6 +1612,20 @@ struct Index {
       }
       this.stopOrdersSkeletonShimmer();
     }
+  }
+
+  // 长按曝光按钮后，临时展示运营数据 3 秒
+  private revealBannerStats(): void {
+    this.bannerLastLongPressAt = Date.now();
+    if (this.bannerStatsTimer > 0) {
+      clearTimeout(this.bannerStatsTimer);
+      this.bannerStatsTimer = -1;
+    }
+    this.bannerStatsVisible = true;
+    this.bannerStatsTimer = setTimeout(() => {
+      this.bannerStatsVisible = false;
+      this.bannerStatsTimer = -1;
+    }, 3000);
   }
 
   async loadStandby(silent: boolean = false) {
@@ -2602,6 +2621,9 @@ struct Index {
   }
 
 
+  // 大图预览时窗口切沉浸，页面整体上移的安全区高度由这里补回来，页面不挪位
+  @StorageLink('previewPageShiftVp') previewPageShiftVp: number = 0;
+
   build() {
     Stack() {
       Column()
@@ -2896,7 +2918,7 @@ struct Index {
                       }
                       .width('100%')
                       .height('100%')
-                      .borderRadius(12)
+                      .borderRadius(18)
                       .clip(true)
                       .blur(50)
 
@@ -3044,6 +3066,8 @@ struct Index {
                         } else {
                           // 未领取：显示标题副标题和按钮
                           Column() {
+                            // 顶部占位：与下方统计行等高，统计隐藏时文案+按钮仍居中对齐
+                            Column().height(this.bannerStatsVisible ? 0 : 21)
                             Text(item.title || '')
                               .fontSize(28)
                               .fontWeight(500)
@@ -3108,10 +3132,9 @@ struct Index {
                             }
                             .width(132)
                             .height(36)
-                            .margin({ top: 10 })
+                            .margin({ top: 26 })
                             .clip(true)
                           }
-                          .margin({ bottom: 16 })
 
                           // 统计数据
                           Row() {
@@ -3152,6 +3175,7 @@ struct Index {
                             }
                           }
                           .margin({ top: 8 })
+                          .visibility(this.bannerStatsVisible ? Visibility.Visible : Visibility.Hidden)
                         }
                       }
                       .width('100%')
@@ -3160,14 +3184,25 @@ struct Index {
                       .alignItems(HorizontalAlign.Center)
 
                       // 顶部透明点击蒙层（确保点击能传递到背景层）
+                      // 长按 2 秒：临时显示运营数据，3 秒后自动隐藏
                       Column()
                         .width('100%')
                         .height('100%')
                         .backgroundColor('rgba(0,0,0,0)')
                         .onClick(() => {
+                          // 长按查看运营数据后松手，不再触发奖励位弹窗
+                          if (Date.now() - this.bannerLastLongPressAt < 800) {
+                            return;
+                          }
                           console.info('【奖励位蒙层点击】');
                           this.onRewardSlotClick();
                         })
+                        .gesture(
+                          LongPressGesture({ repeat: false, duration: 2000 })
+                            .onAction(() => {
+                              this.revealBannerStats();
+                            })
+                        )
                     }
                     .width('100%')
                     .height('100%')
@@ -3178,7 +3213,7 @@ struct Index {
                       .width('100%')
                       .height('100%')
                       .objectFit(ImageFit.Cover)
-                      .borderRadius(12)
+                      .borderRadius(18)
                       .onClick(() => {
                         if (item.clickPage === '/pages/pilot-map/index') {
                           const token = AuthService.getAuthToken() || '';
@@ -3444,6 +3479,7 @@ struct Index {
     }
     .width('100%')
     .height('100%')
+    .offset({ y: this.previewPageShiftVp })
   }
 
   @Builder

@@ -3,7 +3,7 @@ import pasteboard from '@ohos.pasteboard';
 import call from '@ohos.telephony.call';
 import vibrator from '@ohos.vibrator';
 import window from '@ohos.window';
-import { matrix4 } from '@kit.ArkUI';
+import { matrix4, curves } from '@kit.ArkUI';
 import { likeProfile, unlikeProfile } from '../service/ApiService';
 import AuthService from '../service/AuthService';
 import ConfigurationConstant from '@ohos.app.ability.ConfigurationConstant';
@@ -336,43 +336,169 @@ class ImagePreviewModel {
   }
 }
 
-// ─── 全屏图片预览内容 ─────────────────────────────────────────────────────────
+// ─── 全屏图片预览（@CustomDialog + 系统蒙层，蒙层动画与内容同拍，同共创榜单弹窗）───
 @CustomDialog
-struct ImagePreviewDialog {
+export struct ImagePreviewDialog {
+  controller?: CustomDialogController;
   imageUrls: string[] = [];
   startIndex: number = 0;
-  controller: CustomDialogController = new CustomDialogController({ builder: () => {} });
 
   @State currentIndex: number = 0;
   @State showUI: boolean = true;
+  // 整层（蒙层 + 图片 + 顶栏）的透明度：只由它驱动淡入淡出
+  @State layerOpacity: number = 0;
+  // 进场时序：蒙层先压黑，图片随后淡入并轻微放大，顶栏按钮最后浮现
+  @State imageOpacity: number = 0;
+  @State imageScale: number = 0.92;
+  @State uiOpacity: number = 0;
+  // 只给底部圆点用：滑动开始就切；currentIndex 是 Swiper 的受控 index，动画中不能动
+  @State dotIndex: number = 0;
+  private openTimerA: number = -1;
+  private openTimerB: number = -1;
+  private closing: boolean = false;
+  // 缓存窗口对象：状态栏改色同步生效，避免 promise 往返造成的延迟
+  private cachedWin: window.Window | undefined = undefined;
+  private fadeInterval: number = -1;
+  private static readonly FADE_IN_MS: number = 220;
+  private static readonly FADE_OUT_MS: number = 240;
   // 每个图片独立的预览模型（用数组对应多图）
   @State previewModels: ImagePreviewModel[] = [];
   @StorageLink('colorMode') colorMode: ConfigurationConstant.ColorMode = ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
 
   aboutToAppear() {
     this.currentIndex = this.startIndex;
+    this.dotIndex = this.startIndex;
     this.initModels();
-    // 看图是纯黑底：状态栏也压成黑色 + 白色图标，避免浅色状态栏压在大图上
+    // 蒙层铺满整块屏幕（含系统状态栏那条区域）：预览期间切沉浸布局 + 透明状态栏，
+    // 整层（蒙层/图片/✕/状态栏底）只由 layerOpacity 一个值驱动，任意一帧深浅完全一致
+    // 进来直接是整屏黑（不做淡入），这样切沉浸布局时页面位置的变化被纯黑挡住，看不到跳动
+    this.layerOpacity = 0;
+    this.imageOpacity = 0;
+    this.imageScale = 0.92;
+    this.uiOpacity = 0;
+    this.enterImmersive();
+    // 时序动画：蒙层 150ms 压黑 → 60ms 后图片从 0.92 放大淡入 260ms → 顶栏按钮 200ms 后浮现
+    animateTo({ duration: 150, curve: Curve.EaseOut }, () => {
+      this.layerOpacity = 1;
+    });
+    this.openTimerA = setTimeout(() => {
+      animateTo({ duration: 260, curve: Curve.Friction }, () => {
+        this.imageOpacity = 1;
+        this.imageScale = 1;
+      });
+    }, 60);
+    this.openTimerB = setTimeout(() => {
+      animateTo({ duration: 180, curve: Curve.EaseOut }, () => {
+        this.uiOpacity = 1;
+      });
+    }, 200);
+  }
+
+  aboutToDisappear() {
+    this.stopFade();
+    this.exitImmersive();
+  }
+
+  private enterImmersive(): void {
+    const win = this.cachedWin;
+    if (win !== undefined) {
+      this.applyImmersive(win);
+      return;
+    }
     try {
-      window.getLastWindow(getContext(this)).then((win) => {
-        win.setWindowSystemBarProperties({
-          statusBarColor: '#FF000000',
-          statusBarContentColor: '#FFFFFF'
-        });
+      window.getLastWindow(getContext(this)).then((w: window.Window) => {
+        this.applyImmersive(w);
       });
     } catch (e) {}
   }
 
-  aboutToDisappear() {
+  private applyImmersive(win: window.Window): void {
+    this.cachedWin = win;
+    // 沉浸布局会让页面内容整体上移一个状态栏高度：把同样的位移下发给宿主页面，
+    // 页面位置保持不动（切换瞬间被整屏黑蒙层盖住，看不到位移）
+    let shiftVp = 0;
     try {
-      window.getLastWindow(getContext(this)).then((win) => {
-        // 关闭时把状态栏还原成页面底色，深浅色各自适配
-        const isDark = this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
-        win.setWindowSystemBarProperties({
-          statusBarColor: isDark ? '#FF121212' : '#FFE7F8FC',
-          statusBarContentColor: isDark ? '#FFFFFF' : '#14233a'
+      const area: window.AvoidArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+      shiftVp = px2vp(area.topRect.height);
+    } catch (e) {}
+    AppStorage.setOrCreate('previewPageShiftVp', shiftVp);
+    try {
+      win.setWindowLayoutFullScreen(true);
+      const props: window.SystemBarProperties = {
+        statusBarColor: '#00000000',
+        statusBarContentColor: '#FFFFFF'
+      };
+      win.setWindowSystemBarProperties(props);
+    } catch (e) {}
+  }
+
+  private exitImmersive(): void {
+    AppStorage.setOrCreate('previewPageShiftVp', 0);
+    const win = this.cachedWin;
+    if (win === undefined) {
+      this.applyPageStatusBar();
+      return;
+    }
+    try {
+      win.setWindowLayoutFullScreen(false);
+    } catch (e) {}
+    this.applyPageStatusBar();
+  }
+
+  private closePreview(): void {
+    if (this.closing) {
+      return;
+    }
+    this.closing = true;
+    if (this.openTimerA >= 0) { clearTimeout(this.openTimerA); this.openTimerA = -1; }
+    if (this.openTimerB >= 0) { clearTimeout(this.openTimerB); this.openTimerB = -1; }
+    // 整层（含状态栏那条）一起淡出，淡完再把布局和位移一次性还原：蒙层已经透明，
+    // 页面位移和窗口布局在同一帧抵消，观感上没有回弹
+    this.runFade(ImagePreviewDialog.FADE_OUT_MS, 1, 0, () => {
+      this.exitImmersive();
+      this.controller?.close();
+    });
+  }
+
+  // 整层（蒙层 + 图片 + ✕）的透明度动画
+  private runFade(durationMs: number, from: number, to: number, onDone?: () => void): void {
+    this.stopFade();
+    const start = Date.now();
+    const tick = () => {
+      const t = Math.min(1, (Date.now() - start) / durationMs);
+      this.layerOpacity = from + (to - from) * t;   // 蒙层、图片、✕ 一起
+      if (t >= 1) {
+        this.stopFade();
+        onDone?.();
+      }
+    };
+    tick();
+    this.fadeInterval = setInterval(tick, 16);
+  }
+
+  private stopFade(): void {
+    if (this.fadeInterval >= 0) {
+      clearInterval(this.fadeInterval);
+      this.fadeInterval = -1;
+    }
+  }
+
+  // 状态栏恢复成页面底色（深浅色各自适配）
+  private applyPageStatusBar(): void {
+    try {
+      const isDark = this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      const props: window.SystemBarProperties = {
+        statusBarColor: isDark ? '#FF121212' : '#FFE7F8FC',
+        statusBarContentColor: isDark ? '#FFFFFF' : '#14233a'
+      };
+      const win = this.cachedWin;
+      if (win !== undefined) {
+        win.setWindowSystemBarProperties(props);
+      } else {
+        window.getLastWindow(getContext(this)).then((w) => {
+          w.setWindowSystemBarProperties(props);
         });
-      });
+      }
     } catch (e) {}
   }
 
@@ -408,6 +534,7 @@ struct ImagePreviewDialog {
   // 切换图片时重置目标图片的状态
   onSwiperChange(index: number): void {
     this.currentIndex = index;
+    this.dotIndex = index;
     // 确保新索引有模型
     while (this.previewModels.length <= index) {
       this.previewModels.push(new ImagePreviewModel());
@@ -417,7 +544,6 @@ struct ImagePreviewDialog {
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
-
       // 图片 Swiper
       Swiper() {
         ForEach(this.imageUrls, (url: string, index: number) => {
@@ -507,49 +633,46 @@ struct ImagePreviewDialog {
       .loop(false)
       .duration(300)
       .disableSwipe(this.previewModels[this.currentIndex]?.isDisableSwipe ?? false)
-      .onClick(() => { this.showUI = !this.showUI; })
+      .onClick(() => { this.closePreview(); })
+      // 滑动一开始就把圆点切到目标页，不等动画结束
+      .onAnimationStart((index: number, targetIndex: number) => {
+        if (targetIndex !== undefined && targetIndex >= 0) {
+          this.dotIndex = targetIndex;
+        }
+      })
       .onChange((index: number) => this.onSwiperChange(index))
       .width('100%')
       .height('100%')
+      .opacity(this.imageOpacity)
+      .scale({ x: this.imageScale, y: this.imageScale })
 
-      // 顶部栏
-      if (this.showUI) {
-        Row() {
-          if (this.imageUrls.length > 1) {
-            Text(`${this.currentIndex + 1} / ${this.imageUrls.length}`)
-              .fontSize(16)
-              .fontColor('#FFFFFF')
-          }
-          Blank()
-          Text('✕')
-            .fontSize(26)
-            .fontColor('#FFFFFF')
-            .padding(8)
-            .onClick(() => { this.controller.close(); })
-        }
-        .width('100%')
-        .padding({ left: 16, right: 16, top: 48, bottom: 12 })
-      }
-
-      // 底部指示点
+      // 底部指示点：用撑满高度、底部对齐的 Column 定位，Stack 里的 alignSelf 不可靠
       if (this.showUI && this.imageUrls.length > 1) {
-        Row() {
-          ForEach(this.imageUrls, (_url: string, idx: number) => {
-            Circle({ width: 7, height: 7 })
-              .fill(idx === this.currentIndex ? '#FFFFFF' : 'rgba(255,255,255,0.4)')
-              .margin({ left: 4, right: 4 })
-          })
+        Column() {
+          Row() {
+            ForEach(this.imageUrls, (_url: string, idx: number) => {
+              Circle({ width: 7, height: 7 })
+                .fill(idx === this.dotIndex ? '#FFFFFF' : 'rgba(255,255,255,0.4)')
+                .margin({ left: 4, right: 4 })
+            }, (_url: string, idx: number) => `${idx}_${idx === this.dotIndex}`)
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.Center)
+          .padding({ bottom: 40 })
         }
         .width('100%')
-        .justifyContent(FlexAlign.Center)
-        .padding({ bottom: 40 })
-        .alignSelf(ItemAlign.End)
+        .height('100%')
+        .justifyContent(FlexAlign.End)
+        .alignItems(HorizontalAlign.Center)
+        .hitTestBehavior(HitTestMode.None)
+        .opacity(this.uiOpacity)
       }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#000000')
-    .expandSafeArea([SafeAreaType.SYSTEM])
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    .backgroundColor(Color.Black)
+    .opacity(this.layerOpacity)
   }
 }
 
@@ -612,38 +735,26 @@ export struct PilotCard {
   // 在「我赞过」标签下点击取消时直接移除的回调
   onUnlikeInLikedTab?: () => void;
 
-  // 图片预览 controller（在组件实例内声明，绑定到当前 UI 上下文）
-  private previewUrls: string[] = [];
-  private previewStartIndex: number = 0;
-  private previewController: CustomDialogController = new CustomDialogController({
-    builder: ImagePreviewDialog({
-      imageUrls: this.previewUrls,
-      startIndex: this.previewStartIndex,
-    }),
-    customStyle: true,
-    maskColor: '#000000',
-    backgroundColor: '#000000',
-    alignment: DialogAlignment.Center,
-    offset: { dx: 0, dy: 0 }
-  });
+  // 全屏图片预览：@CustomDialog + 系统蒙层（不设 openAnimation/closeAnimation，用默认，
+  // 蒙层淡入淡出与内容同一条时间线，跟共创榜单的头像弹窗完全一致）
+  dialogController: CustomDialogController | null = null;
 
   openPreview(urls: string[], index: number) {
-    // 关闭旧的再重建，确保数据更新
-    try { this.previewController.close(); } catch (_) {}
-    this.previewUrls = urls;
-    this.previewStartIndex = index;
-    this.previewController = new CustomDialogController({
+    this.dialogController = new CustomDialogController({
       builder: ImagePreviewDialog({
         imageUrls: urls,
-        startIndex: index,
+        startIndex: index
       }),
       customStyle: true,
-      maskColor: '#000000',
-      backgroundColor: '#000000',
+      // 系统蒙层设透明：整层黑底由组件自己画，才能和状态栏的压暗共用同一个 alpha
+      maskColor: Color.Transparent,
       alignment: DialogAlignment.Center,
-      offset: { dx: 0, dy: 0 }
+      autoCancel: false,
+      // 弹窗自带开合动画关掉，避免和手动淡入淡出叠加
+      openAnimation: { duration: 0 },
+      closeAnimation: { duration: 0 }
     });
-    this.previewController.open();
+    this.dialogController.open();
   }
 
   aboutToAppear() {
