@@ -433,7 +433,6 @@ struct Index {
     // 获取状态栏高度并设置状态栏颜色（跟随深浅色模式）
     try {
       window.getLastWindow(getContext(this)).then((win) => {
-        // 窗口状态已在 SplashPage.aboutToDisappear 中恢复，此处无需再调用 setWindowLayoutFullScreen(false)
         const avoidArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
         this.statusBarHeight = px2vp(avoidArea.topRect.height);
         console.info('【Index】状态栏高度:', this.statusBarHeight, 'vp');
@@ -3391,7 +3390,7 @@ struct Index {
         .height('100%')
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
-        .clip(false)
+        .clip(true)
         .onScrollStop(() => {
           // 滚动停止时检查是否需要加载更多
           console.info('【最新任务】onScrollStop triggered, tab=' + this.currentTab + ', hasMore=' + this.ordersHasMore + ', loading=' + this.ordersLoading + ', loadMoreInProgress=' + this.ordersLoadMoreInProgress);
@@ -3845,14 +3844,23 @@ struct Index {
                       .fontColor($r('app.color.text_title'))
                       .maxLines(1)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    if (order.profile.company || order.profile.position) {
-                      Text((order.profile.company || '') + (order.profile.company && order.profile.position ? '｜' : '') + (order.profile.position || ''))
+                    // 超长时按 3 行展示：昵称 / 公司 / 职位；公司这一行给足宽度，不省略直接显示全称
+                    if (order.profile.company) {
+                      Text(order.profile.company)
+                        .fontSize(12)
+                        .fontColor($r('app.color.text_body'))
+                        .margin({ top: 2 })
+                        .width('100%')
+                    }
+                    if (order.profile.position) {
+                      Text(order.profile.position)
                         .fontSize(12)
                         .fontColor($r('app.color.text_body'))
                         .margin({ top: 2 })
                         .maxLines(1)
                         .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    } else {
+                    }
+                    if (!order.profile.company && !order.profile.position) {
                       Text('雇主')
                         .fontSize(12)
                         .fontColor($r('app.color.text_body'))
@@ -3860,11 +3868,14 @@ struct Index {
                     }
                   }
                   .alignItems(HorizontalAlign.Start)
+                  .layoutWeight(1)
 
                   Text(formatDateShort(order.createdAt))
                     .fontSize(12)
                     .fontColor($r('app.color.text_body'))
                     .alignSelf(ItemAlign.Start)
+                    .flexShrink(0)
+                    .margin({ left: 8 })
                 }
                 .layoutWeight(1)
                 .margin({ left: 14 })
