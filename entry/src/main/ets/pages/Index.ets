@@ -4010,20 +4010,31 @@ struct Index {
                   .margin({ top: 9 })
                 }
 
-                // 备注
+                // 备注：字段名与其他行同级，内容独占一张详情卡
                 if (order.notes) {
                   Column() {
-                    Text(order.notes)
+                    Text('备注')
                       .fontSize(15)
-                      .fontColor($r('app.color.text_primary'))
+                      .fontColor($r('app.color.text_label'))
                       .fontWeight(FontWeight.Medium)
                       .width('100%')
                       .textAlign(TextAlign.Start)
+                    Column() {
+                      Text(order.notes)
+                        .fontSize(14)
+                        .fontColor($r('app.color.text_primary'))
+                        .lineHeight(21)
+                        .width('100%')
+                        .textAlign(TextAlign.Start)
+                    }
+                    .width('100%')
+                    .backgroundColor($r('app.color.tag_bg'))
+                    .borderRadius(10)
+                    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+                    .margin({ top: 8 })
                   }
                   .width('100%')
-                  .backgroundColor($r('app.color.card_bg_secondary'))
-                  .borderRadius(8)
-                  .padding(12)
+                  .alignItems(HorizontalAlign.Start)
                   .margin({ top: 9 })
                 }
 

@@ -886,21 +886,27 @@ export struct PilotCard {
       // 主营业务（长文本时切换为标签样式）
       if (this.user.businessScopeText) {
         if (this.businessScopeLong) {
-          // 长文本模式：列布局 + 背景标签
+          // 长文本模式：字段名与其他行同级，内容独占一张详情卡
           Column() {
             Text('主营业务')
               .fontSize(14)
               .fontColor($r('app.color.text_label'))
               .fontWeight(FontWeight.Medium)
-            Text(this.user.businessScopeText)
-              .fontSize(13)
-              .fontColor($r('app.color.text_primary'))
-              .lineHeight(20)
-              .borderRadius(8)
-              .padding(14)
               .width('100%')
-              .textAlign(TextAlign.JUSTIFY)
-              .margin({ top: 8 })
+              .textAlign(TextAlign.Start)
+            Column() {
+              Text(this.user.businessScopeText)
+                .fontSize(14)
+                .fontColor($r('app.color.text_primary'))
+                .lineHeight(21)
+                .width('100%')
+                .textAlign(TextAlign.Start)
+            }
+            .width('100%')
+            .backgroundColor($r('app.color.tag_bg'))
+            .borderRadius(10)
+            .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+            .margin({ top: 8 })
           }
           .width('100%')
           .alignItems(HorizontalAlign.Start)
@@ -926,20 +932,27 @@ export struct PilotCard {
       // 常用机型（长文本时切换为标签样式）
       if (this.user.droneModel && this.user.droneModel !== '--' && this.user.userRole !== 'employer') {
         if (this.droneModelLong) {
-          // 长文本模式：列布局 + 背景标签
+          // 长文本模式：字段名与其他行同级，内容独占一张详情卡
           Column() {
             Text('常用机型')
               .fontSize(14)
               .fontColor($r('app.color.text_label'))
               .fontWeight(FontWeight.Medium)
-            Text(this.user.droneModel)
-              .fontSize(14)
-              .fontColor($r('app.color.text_primary'))
-              .backgroundColor($r('app.color.tag_bg'))
-              .borderRadius(8)
-              .padding(14)
               .width('100%')
-              .margin({ top: 8 })
+              .textAlign(TextAlign.Start)
+            Column() {
+              Text(this.user.droneModel)
+                .fontSize(14)
+                .fontColor($r('app.color.text_primary'))
+                .lineHeight(21)
+                .width('100%')
+                .textAlign(TextAlign.Start)
+            }
+            .width('100%')
+            .backgroundColor($r('app.color.tag_bg'))
+            .borderRadius(10)
+            .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+            .margin({ top: 8 })
           }
           .width('100%')
           .alignItems(HorizontalAlign.Start)
