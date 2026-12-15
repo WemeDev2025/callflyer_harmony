@@ -925,9 +925,13 @@ export struct PilotCard {
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
-      Divider()
-        .color($r('app.color.divider'))
-        .strokeWidth(0.3)
+      Column()
+        .width('100%')
+        .border({
+          width: { top: 0, right: 0, bottom: 1, left: 0 },
+          color: $r('app.color.divider'),
+          style: BorderStyle.Dashed
+        })
         .margin({ top: 10, bottom: 10 })
 
       // 最近活跃
@@ -1169,9 +1173,13 @@ export struct PilotCard {
 
       // 底部操作区域
       if (this.showActions || this.showDistance) {
-        Divider()
-          .color($r('app.color.divider'))
-          .strokeWidth(0.3)
+        Column()
+          .width('100%')
+          .border({
+            width: { top: 0, right: 0, bottom: 1, left: 0 },
+            color: $r('app.color.divider'),
+            style: BorderStyle.Dashed
+          })
           .margin({ top: 10 })
 
         Row() {

@@ -4037,11 +4037,11 @@ struct Index {
               if (order.city) {
                 Row() {
                   Text('所在城市')
-                    .fontSize(15)
+                    .fontSize(14)
                     .fontColor($r('app.color.text_label'))
                     .fontWeight(FontWeight.Medium)
                   Text(order.city)
-                    .fontSize(15)
+                    .fontSize(14)
                     .fontColor($r('app.color.text_primary'))
                     .fontWeight(FontWeight.Medium)
                 }
@@ -4052,11 +4052,11 @@ struct Index {
               // 任务类型
               Row() {
                 Text('任务类型')
-                  .fontSize(15)
+                  .fontSize(14)
                   .fontColor($r('app.color.text_label'))
                   .fontWeight(FontWeight.Medium)
                 Text(order.taskCategory)
-                  .fontSize(15)
+                  .fontSize(14)
                   .fontColor($r('app.color.text_primary'))
                   .fontWeight(FontWeight.Medium)
               }
@@ -4068,11 +4068,11 @@ struct Index {
               if (order.price) {
                 Row() {
                   Text('任务预算')
-                    .fontSize(15)
+                    .fontSize(14)
                     .fontColor($r('app.color.text_label'))
                     .fontWeight(FontWeight.Medium)
                   Text(order.price)
-                    .fontSize(15)
+                    .fontSize(14)
                     .fontColor($r('app.color.accent_orange'))
                     .fontWeight(FontWeight.Bold)
                 }
@@ -4087,11 +4087,11 @@ struct Index {
                 if (order.distanceText) {
                   Row() {
                     Text('飞行距离')
-                      .fontSize(15)
+                      .fontSize(14)
                       .fontColor($r('app.color.text_label'))
                       .fontWeight(FontWeight.Medium)
                     Text(order.distanceText)
-                      .fontSize(15)
+                      .fontSize(14)
                       .fontColor($r('app.color.text_primary'))
                       .fontWeight(FontWeight.Medium)
                   }
@@ -4104,11 +4104,11 @@ struct Index {
                 if (order.verticalDropLabel) {
                   Row() {
                     Text('垂直落差')
-                      .fontSize(15)
+                      .fontSize(14)
                       .fontColor($r('app.color.text_label'))
                       .fontWeight(FontWeight.Medium)
                     Text(order.verticalDropLabel)
-                      .fontSize(15)
+                      .fontSize(14)
                       .fontColor($r('app.color.text_primary'))
                       .fontWeight(FontWeight.Medium)
                   }
@@ -4121,11 +4121,11 @@ struct Index {
                 if (order.payloadLabel) {
                   Row() {
                     Text('单次载重')
-                      .fontSize(15)
+                      .fontSize(14)
                       .fontColor($r('app.color.text_label'))
                       .fontWeight(FontWeight.Medium)
                     Text(order.payloadLabel)
-                      .fontSize(15)
+                      .fontSize(14)
                       .fontColor($r('app.color.text_primary'))
                       .fontWeight(FontWeight.Medium)
                   }
@@ -4138,11 +4138,11 @@ struct Index {
                 if (order.totalOrders > 0) {
                   Row() {
                     Text('订单总量')
-                      .fontSize(15)
+                      .fontSize(14)
                       .fontColor($r('app.color.text_label'))
                       .fontWeight(FontWeight.Medium)
                     Text(order.totalOrders.toString() + 'kg')
-                      .fontSize(15)
+                      .fontSize(14)
                       .fontColor($r('app.color.text_primary'))
                       .fontWeight(FontWeight.Medium)
                   }
@@ -4151,17 +4151,18 @@ struct Index {
                   .margin({ top: 9 })
                 }
 
-                // 备注：字段名与其他行同级，文案 + 图片同在一张详情卡里
+                // 备注：不显示字段名，上方用现有虚线与上面的字段分隔
                 if (order.notes || (order.notesImages && order.notesImages.length > 0)) {
                   Column() {
-                    if (order.notes) {
-                      Text('备注')
-                        .fontSize(15)
-                        .fontColor($r('app.color.text_label'))
-                        .fontWeight(FontWeight.Medium)
-                        .width('100%')
-                        .textAlign(TextAlign.Start)
-                    }
+                    Column()
+                      .width('100%')
+                      .border({
+                        width: { top: 0, right: 0, bottom: 1, left: 0 },
+                        color: $r('app.color.divider'),
+                        style: BorderStyle.Dashed
+                      })
+                      .margin({ top: 12 })
+
                     Column() {
                       if (order.notes) {
                         Text(order.notes)
@@ -4199,31 +4200,28 @@ struct Index {
                     }
                     .width('100%')
                     .alignItems(HorizontalAlign.Start)
-                    .backgroundColor($r('app.color.tag_bg'))
-                    .borderRadius(10)
-                    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-                    .margin({ top: 8 })
+                    .margin({ top: 10 })
                   }
                   .width('100%')
                   .alignItems(HorizontalAlign.Start)
-                  .margin({ top: 9 })
+                  .margin({ top: 12 })
                 }
 
                 // 评分
                 if (order.rating.score > 0) {
                   Row() {
                     Text('评价')
-                      .fontSize(15)
+                      .fontSize(14)
                       .fontColor($r('app.color.text_label'))
                       .fontWeight(FontWeight.Medium)
                     Row() {
                       Text(order.rating.score.toFixed(1))
-                        .fontSize(15)
+                        .fontSize(14)
                         .fontColor($r('app.color.accent_gold'))
                         .fontWeight(FontWeight.Medium)
                       if (order.rating.comment) {
                         Text(' · ' + order.rating.comment)
-                          .fontSize(15)
+                          .fontSize(14)
                           .fontColor($r('app.color.text_body'))
                       }
                     }
