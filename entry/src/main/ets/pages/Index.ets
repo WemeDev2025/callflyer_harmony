@@ -653,11 +653,12 @@ struct Index {
     console.info('【协议检查】getUIContext().showAlertDialog 弹出协议弹窗');
     this.getUIContext().showAlertDialog({
       title: '欢迎使用呼叫飞手',
-      message: '就近找持证飞手，接身边任务。\n' +
-        '华为账号用于登录识别，位置按需获取。\n' +
-        '信息不用于服务之外，不出售给第三方。',
+      // 不分段，交给弹窗自动换行
+      message: '我们非常重视你的个人信息保护。使用前，请先阅读并同意《用户协议》和《隐私政策》，我们只在你使用相关功能时获取必要信息，不会后台持续定位，也不向第三方出售你的信息。',
       autoCancel: false,
       alignment: DialogAlignment.Center,
+      // 蒙层色固定 20% 黑，状态栏用同样的叠加结果，顶部不会留一条亮边
+      maskColor: '#33000000',
       systemMaterial: this.agreementMaterial(),
       buttonDirection: DialogButtonDirection.VERTICAL,
       buttons: [
@@ -701,7 +702,68 @@ struct Index {
         }
       ]
     } as AlertDialogParamWithOptions);
+    this.applyDialogStatusBar();
     console.info('【协议检查】showAlertDialog 已调用');
+  }
+
+  // 弹窗打开期间：状态栏取「页面底色 ×(1-20%)」，与蒙层叠加后的页面严丝合缝
+  private applyDialogStatusBar(): void {
+    try {
+      window.getLastWindow(getContext(this)).then((win) => {
+        const isDark = this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+        win.setWindowSystemBarProperties({
+          statusBarColor: isDark ? '#0E0E0E' : '#B9C6CA',
+          statusBarContentColor: isDark ? '#FFFFFF' : '#14233a'
+        });
+      });
+    } catch (e) {}
+  }
+
+  // 系统权限弹窗期间：窗口临时沉浸，蒙层才能盖住状态栏；页面位移由 previewPageShiftVp 抵消
+  private async enterPermissionImmersive(): Promise<void> {
+    try {
+      const win = await window.getLastWindow(getContext(this));
+      const avoidArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+      const isDark = this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      AppStorage.setOrCreate<number>('previewPageShiftVp', px2vp(avoidArea.topRect.height));
+      // 页面为抵消沉浸位移整体下移，顶上露出的是窗口底色：先对齐成页面底色，系统蒙层压上去才和内容一致
+      await win.setWindowBackgroundColor(isDark ? '#121212' : '#E7F8FC');
+      await win.setWindowLayoutFullScreen(true);
+      await win.setWindowSystemBarProperties({
+        statusBarColor: '#00000000',
+        statusBarContentColor: isDark ? '#FFFFFF' : '#14233a'
+      });
+      console.info('【ANS】已进入沉浸，等待系统弹窗');
+    } catch (e) {
+      console.error('【ANS】进入沉浸失败: ' + JSON.stringify(e));
+    }
+  }
+
+  private async exitPermissionImmersive(): Promise<void> {
+    try {
+      const win = await window.getLastWindow(getContext(this));
+      const isDark = this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      await win.setWindowLayoutFullScreen(false);
+      AppStorage.setOrCreate<number>('previewPageShiftVp', 0);
+      await win.setWindowBackgroundColor(isDark ? '#121212' : '#E7F8FC');
+      this.restorePageStatusBar();
+      console.info('【ANS】已退出沉浸，状态栏还原');
+    } catch (e) {
+      console.error('【ANS】退出沉浸失败: ' + JSON.stringify(e));
+    }
+  }
+
+  // 弹窗关闭后：状态栏恢复页面底色
+  private restorePageStatusBar(): void {
+    try {
+      window.getLastWindow(getContext(this)).then((win) => {
+        const isDark = this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+        win.setWindowSystemBarProperties({
+          statusBarColor: isDark ? '#FF121212' : '#FFE7F8FC',
+          statusBarContentColor: isDark ? '#FFFFFF' : '#14233a'
+        });
+      });
+    } catch (e) {}
   }
 
   // 沉浸光感材质：系统/设备不支持时返回 undefined，弹窗自动退回默认样式（不设 backgroundColor/border/shadow，交给材质）
@@ -721,6 +783,7 @@ struct Index {
   // 同意协议后的既有流程：落盘 + 登录 + 首次数据加载
   private onAgreementAccepted() {
     console.info('【协议检查】同意协议');
+    this.restorePageStatusBar();
     // 同步写入 Preferences（进程强杀后仍可恢复），同时更新 AppStorage
     try {
       const prefs = dataPreferences.getPreferencesSync(getContext(this), { name: PREFS_NAME });
@@ -821,7 +884,16 @@ struct Index {
         return;
       }
       console.info('[ANS] 调用 requestEnableNotification...');
-      await notificationManager.requestEnableNotification();
+      // 系统通知弹窗的蒙层只盖窗口可见区，先把窗口临时沉浸，蒙层才能铺到状态栏那条
+      await this.enterPermissionImmersive();
+      try {
+        await notificationManager.requestEnableNotification();
+      } finally {
+        // 等系统弹窗淡出完再还原，避免状态栏闪一下
+        setTimeout(() => {
+          this.exitPermissionImmersive();
+        }, 260);
+      }
       console.info('[ANS] requestEnableNotification success');
     } catch (error) {
       const err = error as BusinessError;
@@ -2428,7 +2500,7 @@ struct Index {
                 .width(150)
                 .height('100%')
                 .margin({ right: 11 })
-                .backgroundColor($r('app.color.card_bg_secondary'))
+                .backgroundColor($r('app.color.standby_card_bg'))
                 .borderRadius(9)
             }
           } else if (this.standbyItems.length > 0) {
@@ -2495,7 +2567,7 @@ struct Index {
               .justifyContent(FlexAlign.Center)
               .margin({ right: 11 })
               .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-              .backgroundColor($r('app.color.card_bg_secondary'))
+              .backgroundColor($r('app.color.standby_card_bg'))
               .borderRadius(9)
               .onClick(() => this.onStandbyCardTap(item))
             }
@@ -2553,7 +2625,7 @@ struct Index {
               .height('100%')
               .justifyContent(FlexAlign.Center)
               .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-              .backgroundColor($r('app.color.card_bg_secondary'))
+              .backgroundColor($r('app.color.standby_card_bg'))
               .borderRadius(9)
             }
           }
@@ -3060,7 +3132,6 @@ struct Index {
                           .height('92%')
                           .padding(12)
                           .borderRadius(12)
-                          .border({ width: 1, color: 'rgba(255,255,255,0.1)' })
                           .alignItems(HorizontalAlign.Start)
                           .onClick(() => { this.onRewardSlotClick(); })
                         } else {

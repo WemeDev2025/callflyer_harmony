@@ -1,4 +1,5 @@
 import ConfigurationConstant from '@ohos.app.ability.ConfigurationConstant';
+import window from '@ohos.window';
 
 @Entry
 @Component
@@ -7,6 +8,7 @@ struct UserAgreement {
   @StorageLink('colorMode') colorMode: ConfigurationConstant.ColorMode = ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT
 
   aboutToAppear() {
+    this.applyStatusBar();
     this.content = `用户协议
 
 生效日期：2025年1月1日
@@ -70,6 +72,19 @@ struct UserAgreement {
 
 公司名称：上海微幂网络科技有限公司
 `
+  }
+
+  // 状态栏跟随页面底色（与其它页面一致，避免顶部留白）
+  private applyStatusBar(): void {
+    try {
+      window.getLastWindow(getContext(this)).then((win) => {
+        const isDark = this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+        win.setWindowSystemBarProperties({
+          statusBarColor: isDark ? '#121212' : '#E7F8FC',
+          statusBarContentColor: isDark ? '#FFFFFF' : '#14233a'
+        });
+      });
+    } catch (e) {}
   }
 
   build() {

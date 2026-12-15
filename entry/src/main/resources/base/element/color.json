@@ -103,6 +103,10 @@
     {
       "name": "indicator_unselected",
       "value": "#BBBBBB"
+    },
+    {
+      "name": "standby_card_bg",
+      "value": "#F4F5F7"
     }
   ]
 }
