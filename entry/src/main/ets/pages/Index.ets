@@ -2792,28 +2792,28 @@ struct Index {
               }
               .width('100%')
               .constraintSize({ maxWidth: '100%' })
-              .padding({ left: 32, right: 32 })
+              .padding({ left: 14, right: 14 })
 
               // 左侧渐变（实色→透明）
               Column()
-                .width(48)
+                .width(40)
                 .height('100%')
                 .linearGradient({
                   direction: GradientDirection.Right,
                   colors: [[ this.marqueeGradientStart, 0 ], [this.marqueeGradientEnd, 1]]
                 })
-                .position({ left: 18 })
+                .position({ left: 0 })
                 .borderRadius({ topLeft: 12, bottomLeft: 12 })
 
               // 右侧渐变（实色→透明）
               Column()
-                .width(48)
+                .width(40)
                 .height('100%')
                 .linearGradient({
                   direction: GradientDirection.Left,
                   colors: [[ this.marqueeGradientStart, 0 ], [this.marqueeGradientEnd, 1]]
                 })
-                .position({ right: 18 })
+                .position({ right: 0 })
                 .borderRadius({ topRight: 12, bottomRight: 12 })
             }
             .height(30)
