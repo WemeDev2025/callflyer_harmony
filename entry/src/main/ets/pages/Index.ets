@@ -15,6 +15,7 @@ import pasteboard from '@ohos.pasteboard';
 import curves from '@ohos.curves';
 import { imagePreview } from '../components/imagepreview/ImagePreview';
 import window from '@ohos.window';
+import { ImagePreviewDialog } from '../components/PilotCard';
 import { HdsNavigation, HdsNavigationTitleMode } from '@kit.UIDesignKit';
 import { LengthMetrics, matrix4, uiMaterial } from '@kit.ArkUI';
 import { PilotCard, PilotCardData } from '../components/PilotCard';
@@ -359,6 +360,8 @@ struct Index {
   @State showCopySuccess: boolean = false;
   standbyDialogController: CustomDialogController | null = null;
   rewardSlotDialogController: CustomDialogController | null = null;
+  // 任务备注图片预览：复用飞手卡片的 ImagePreviewDialog（同一套蒙层/时序动画）
+  orderImageDialogController: CustomDialogController | null = null;
   @State screenWidth: number = 360;
   @State screenHeight: number = 780;
   @State navBarHeight: number = 0;
@@ -588,6 +591,32 @@ struct Index {
       this.rewardSlotClaimed = false;
       this.rewardSlotUser = null;
       hilog.info(0x0000, 'RewardAd', '【loadRewardSlotStatus】加载失败，重置默认状态');
+    }
+  }
+
+  // 打开任务备注图片的大图预览
+  openOrderImagePreview(urls: string[], index: number) {
+    console.info('【图片预览】点击图片 index=' + index + ', urls=' + JSON.stringify(urls));
+    if (!urls || urls.length === 0) {
+      return;
+    }
+    this.orderImageDialogController = new CustomDialogController({
+      builder: ImagePreviewDialog({
+        imageUrls: urls,
+        startIndex: index
+      }),
+      customStyle: true,
+      maskColor: Color.Transparent,
+      alignment: DialogAlignment.Center,
+      autoCancel: false,
+      openAnimation: { duration: 0 },
+      closeAnimation: { duration: 0 }
+    });
+    try {
+      this.orderImageDialogController.open();
+      console.info('【图片预览】dialog opened');
+    } catch (e) {
+      console.error('【图片预览】open failed: ' + JSON.stringify(e));
     }
   }
 
@@ -4122,24 +4151,54 @@ struct Index {
                   .margin({ top: 9 })
                 }
 
-                // 备注：字段名与其他行同级，内容独占一张详情卡
-                if (order.notes) {
+                // 备注：字段名与其他行同级，文案 + 图片同在一张详情卡里
+                if (order.notes || (order.notesImages && order.notesImages.length > 0)) {
                   Column() {
-                    Text('备注')
-                      .fontSize(15)
-                      .fontColor($r('app.color.text_label'))
-                      .fontWeight(FontWeight.Medium)
-                      .width('100%')
-                      .textAlign(TextAlign.Start)
-                    Column() {
-                      Text(order.notes)
-                        .fontSize(14)
-                        .fontColor($r('app.color.text_primary'))
-                        .lineHeight(21)
+                    if (order.notes) {
+                      Text('备注')
+                        .fontSize(15)
+                        .fontColor($r('app.color.text_label'))
+                        .fontWeight(FontWeight.Medium)
                         .width('100%')
                         .textAlign(TextAlign.Start)
                     }
+                    Column() {
+                      if (order.notes) {
+                        Text(order.notes)
+                          .fontSize(14)
+                          .fontColor($r('app.color.text_primary'))
+                          .lineHeight(21)
+                          .width('100%')
+                          .textAlign(TextAlign.Start)
+                      }
+                      // 图片直接跟在备注文案下面，左对齐，不额外加标题
+                      if (order.notesImages && order.notesImages.length > 0) {
+                        Scroll() {
+                          Row() {
+                            ForEach(order.notesImages, (img: string, idx: number) => {
+                              Image(img)
+                                .width(96)
+                                .height(96)
+                                .objectFit(ImageFit.Cover)
+                                .borderRadius(8)
+                                .backgroundColor($r('app.color.tag_bg'))
+                                .margin({ right: 8 })
+                                .onClick(() => {
+                                  this.openOrderImagePreview(order.notesImages, idx);
+                                })
+                            })
+                          }
+                          .justifyContent(FlexAlign.Start)
+                        }
+                        .scrollable(ScrollDirection.Horizontal)
+                        .scrollBar(BarState.Off)
+                        .align(Alignment.Start)
+                        .width('100%')
+                        .margin({ top: order.notes ? 10 : 0 })
+                      }
+                    }
                     .width('100%')
+                    .alignItems(HorizontalAlign.Start)
                     .backgroundColor($r('app.color.tag_bg'))
                     .borderRadius(10)
                     .padding({ left: 12, right: 12, top: 10, bottom: 10 })

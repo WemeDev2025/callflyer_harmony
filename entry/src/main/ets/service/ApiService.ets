@@ -618,10 +618,21 @@ function mapDistanceLabel(label: string): string {
 
 function mapVerticalDropLabel(label: string): string {
   if (!label) return '';
-  const lower = label.toLowerCase();
+  const lower = label.toLowerCase().trim();
   const mapped = VERTICAL_DROP_LABELS[lower];
   console.info('【垂直落差】原始:', label, '→ 小写:', lower, '→ 映射:', mapped);
-  return mapped || label;
+  if (mapped) {
+    return mapped;
+  }
+  // 兜底：gt_/it_ 之类的前缀直接转成比较符，避免把原始枚举值露给用户
+  const range = lower.replace(/^g[ti]_/, '').replace(/^l?it_/, '').replace(/_/g, '-');
+  if (/^g[ti]_/.test(lower)) {
+    return '>' + range;
+  }
+  if (/^l?it_/.test(lower)) {
+    return '<' + range;
+  }
+  return label;
 }
 
 function mapPayloadLabel(label: string): string {
@@ -648,6 +659,7 @@ export interface OrderItem {
   budgetAmount: number;
   budgetUnit: string;
   notes: string;
+  notesImages: string[];
   profile: OrderProfile;
   customer: OrderCustomer;
   rating: OrderRating;
@@ -701,6 +713,8 @@ interface RawOrder {
   total_price?: number;
   notes?: string;
   remark?: string;
+  notes_images?: Array<string | Record<string, string>>;
+  notes_image_url?: string | null;
   publisher_openid?: string;
   publisherOpenid?: string;
   profile?: RawOrderProfile;
@@ -766,6 +780,24 @@ export interface OrdersPageResult {
   total: number;
   page: number;
   pageSize: number;
+}
+
+// 统一整理备注图片：优先 notes_images 数组，其次单张 notes_image_url
+function buildNotesImages(o: RawOrder): string[] {
+  const list: string[] = [];
+  const raw = o.notes_images;
+  if (raw && raw.length > 0) {
+    for (let i = 0; i < raw.length; i++) {
+      const it = raw[i];
+      if (typeof it === 'string' && it.length > 0) {
+        list.push(it);
+      }
+    }
+  }
+  if (list.length === 0 && o.notes_image_url) {
+    list.push(o.notes_image_url);
+  }
+  return list;
 }
 
 export async function fetchPublicOrders(page: number = 1, pageSize: number = 10): Promise<OrdersPageResult> {
@@ -855,6 +887,7 @@ export async function fetchPublicOrders(page: number = 1, pageSize: number = 10)
                   budgetAmount: budgetAmount,
                   budgetUnit: budgetUnit,
                   notes: o.notes || o.remark || '',
+                  notesImages: buildNotesImages(o),
                   profile: {
                     openid: profile?.openid || profile?.openId || '',
                     nickname: profile?.nickname || '匿名',
