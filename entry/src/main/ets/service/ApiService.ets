@@ -389,12 +389,17 @@ interface RawPilot {
   droneImages?: string[];
 }
 
-export async function fetchNearbyPilots(lat?: number, lng?: number, page: number = 1, pageSize: number = 50): Promise<NearbyPilotsResult> {
+export async function fetchNearbyPilots(lat?: number, lng?: number, page: number = 1, pageSize: number = 50,
+  radiusKm?: number): Promise<NearbyPilotsResult> {
   return new Promise<NearbyPilotsResult>((resolve, reject) => {
     const httpRequest = http.createHttp();
-    let url = `${BASE_URL}/api/pilots/nearby?page=${page}&page_size=${pageSize}`;
+    const skip = Math.max(0, (page - 1) * pageSize);
+    let url = `${BASE_URL}/api/pilots/nearby?limit=${pageSize}&skip=${skip}`;
     if (lat !== undefined && lng !== undefined) {
       url = url + `&lat=${lat}&lng=${lng}`;
+    }
+    if (radiusKm !== undefined) {
+      url = url + `&radius=${radiusKm}`;
     }
     console.info('【接口请求】url:', url);
     httpRequest.request(
@@ -536,7 +541,7 @@ export async function fetchPilotContact(openid: string, token?: string): Promise
             const response: Record<string, string> = JSON.parse(data.result as string);
             resolve({
               phone: response['phone'] || '',
-              wechatId: response['wechat_id'] || response['wechatId'] || ''
+              wechatId: response['wechat_id'] || response['wechatId'] || response['wechat'] || response['wx_id'] || ''
             });
           } catch (parseErr) {
             reject(parseErr);

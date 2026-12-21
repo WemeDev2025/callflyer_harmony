@@ -6,6 +6,7 @@
     "pages/UserAgreement",
     "pages/PrivacyPolicy",
     "pages/WebView",
+    "pages/PilotMap",
     "pages/BlurTest",
     "pages/CertifiedUsers",
     "pages/CityCoverage",

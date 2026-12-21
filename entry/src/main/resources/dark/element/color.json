@@ -107,6 +107,10 @@
     {
       "name": "standby_card_bg",
       "value": "#242628"
+    },
+    {
+      "name": "text_sheet_meta",
+      "value": "#C6D2DD"
     }
   ]
 }

@@ -5,13 +5,13 @@
         "name": "default",
         "type": "HarmonyOS",
         "material": {
-          "storeFile": "/Users/zhaojing/Downloads/callflyer_Harmony/callflyerDebug.p12",
-          "storePassword": "00000018A1E728E537E28CBF9E9C9450A95C28AA0CA42D3F5E851C826250531F021B4740AC4A2CB1",
+          "certpath": "/Users/zhaojing/Downloads/callflyer_Harmony/callflyerDebug.cer",
           "keyAlias": "callflyerDebug",
-          "keyPassword": "0000001811D0828C6B5E3E2B5E3FBEF0D9E1ED38BD29225E7090FB0076D162573CCB2AF0347F2E7E",
-          "signAlg": "SHA256withECDSA",
+          "keyPassword": "00000018236435B1DC3207BE66E7517A53B3D04C2E47710CE4C59BE41EDE7A68BDBC7A8B30D207BD",
           "profile": "/Users/zhaojing/Downloads/callflyer_Harmony/callflyerDebugDebug.p7b",
-          "certpath": "/Users/zhaojing/Downloads/callflyer_Harmony/callflyerDebug.cer"
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "/Users/zhaojing/Downloads/callflyer_Harmony/callflyerDebug.p12",
+          "storePassword": "000000186DACEB0AABE7BDFA912BA54EF09CE3C5212331057CA5A2DAB8F6EC47A3AA3F44562B3DDB"
         }
       },
       {
@@ -20,11 +20,11 @@
         "material": {
           "certpath": "/Users/zhaojing/signing/certs/wemedev/wemedevrelease.cer",
           "keyAlias": "wemedevrelease",
-          "keyPassword": "00000018DEDC954248F1A8C6B6A419F3E169EE47242533E805F52FE12B0E900113886D65DA3D7E45",
+          "keyPassword": "000000182B298E07FCCF8C29FD540316EC7B3B43D530EDF9AE9786E23A073EB5BF83955E4E1A7415",
           "profile": "/Users/zhaojing/signing/profiles/callflyer/callflyer-release.p7b",
           "signAlg": "SHA256withECDSA",
           "storeFile": "/Users/zhaojing/signing/certs/wemedev/wemedevrelease.p12",
-          "storePassword": "00000018DD58536FDE3E27D1629DC083AE2D83B4619EFE916BAED3CFE2E8D098DB9BDF08BE5EBFB8"
+          "storePassword": "0000001898DBA44CFE2325C334890851B166A3D124153E36CE6CC67BFC0E4D1CC09F288F9D62FDFF"
         }
       }
     ],
@@ -62,6 +62,17 @@
       },
       {
         "name": "release"
+      }
+    ],
+    "capabilities": [
+      {
+        "bundleName": "com.callflyer.app",
+        "config": [
+          {
+            "name": "Map Kit",
+            "capability": "com.huawei.service.mapkit"
+          }
+        ]
       }
     ]
   },

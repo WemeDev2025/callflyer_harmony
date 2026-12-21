@@ -3284,7 +3284,7 @@ struct Index {
                       .alignItems(HorizontalAlign.Center)
 
                       // 顶部透明点击蒙层（确保点击能传递到背景层）
-                      // 长按 2 秒：临时显示运营数据，3 秒后自动隐藏
+                      // 长按 1 秒：临时显示运营数据，3 秒后自动隐藏
                       Column()
                         .width('100%')
                         .height('100%')
@@ -3298,7 +3298,7 @@ struct Index {
                           this.onRewardSlotClick();
                         })
                         .gesture(
-                          LongPressGesture({ repeat: false, duration: 2000 })
+                          LongPressGesture({ repeat: false, duration: 1000 })
                             .onAction(() => {
                               this.revealBannerStats();
                             })
@@ -3316,10 +3316,8 @@ struct Index {
                       .borderRadius(18)
                       .onClick(() => {
                         if (item.clickPage === '/pages/pilot-map/index') {
-                          const token = AuthService.getAuthToken() || '';
-                          const mapUrl = 'https://wetofly.com/map?token=' + encodeURIComponent(token);
-                          console.info('【地图跳转】token: ' + (token ? '有值' : '空') + ', url: ' + mapUrl);
-                          router.pushUrl({ url: 'pages/WebView', params: { url: mapUrl, title: '地图' } });
+                          console.info('【地图跳转】进入原生飞手地图');
+                          router.pushUrl({ url: 'pages/PilotMap' });
                         } else if (item.clickPage === 'pages/new/index' || item.clickPage === '/pages/new/index') {
                           router.pushUrl({ url: 'pages/CertifiedUsers' });
                         } else if (item.clickPage === 'pages/standby/index' || item.clickPage === '/pages/standby/index') {
@@ -3513,6 +3511,14 @@ struct Index {
               Blank()
 
               if (this.currentTab === 'pilots') {
+                Image($r('app.media.icon_map'))
+                  .width(22)
+                  .height(22)
+                  .colorFilter(this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ? WHITE_FILL_MATRIX : null)
+                  .margin({ right: 12 })
+                  .onClick(() => {
+                    router.pushUrl({ url: 'pages/PilotMap' });
+                  })
                 Image($r('app.media.icon_search'))
                   .width(25)
                   .height(25)
