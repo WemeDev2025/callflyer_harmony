@@ -208,7 +208,7 @@ struct PilotMap {
     }
   }
 
-  // 全屏沉浸：地图铺到状态栏/导航栏下方，状态栏透明只留图标
+  // 底部保留全屏沉浸（地图铺到导航条下方），顶部让出系统状态栏
   private applyImmersive(): void {
     this.applyImmersiveOnce();
     // 冷启动时主窗口可能还没就绪，稍后补一次（幂等）
@@ -221,13 +221,14 @@ struct PilotMap {
         win.setWindowLayoutFullScreen(true);
         const dark = this.isSystemDark();
         win.setWindowSystemBarProperties({
-          statusBarColor: '#00000000',
+          // 顶部不再沉浸：状态栏用页面底色，和地图页背景一致
+          statusBarColor: dark ? '#121212' : '#E7F8FC',
           statusBarContentColor: dark ? '#FFFFFF' : '#14233a',
           navigationBarColor: '#00000000',
           navigationBarContentColor: dark ? '#FFFFFF' : '#14233a'
         });
-        const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
-        this.topInset = px2vp(area.topRect.height);
+        // 顶部已在安全区内，浮动状态条不需要再额外下移
+        this.topInset = 0;
       }).catch(() => {
       });
     } catch (e) {
@@ -899,7 +900,7 @@ struct PilotMap {
         MapComponent({ mapOptions: this.mapOptions, mapCallback: this.mapCallback })
           .width('100%')
           .height('100%')
-          .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+          .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
       }
 
       // 首屏遮罩：定位 + 地图首帧都好了才露出地图，直接停在"我的位置"
@@ -919,7 +920,7 @@ struct PilotMap {
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
         .backgroundColor($r('app.color.page_bg'))
-        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
         .hitTestBehavior(HitTestMode.Block)
       }
 
@@ -969,7 +970,7 @@ struct PilotMap {
     .width('100%')
     .height('100%')
     .backgroundColor($r('app.color.page_bg'))
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
     // 飞手信息用系统半模态承载，蒙层/进出场动画全部交给系统，配合沉浸光感材质
     .bindSheet($$this.sheetShow, this.PilotSheet(), {
       height: SheetSize.FIT_CONTENT,
