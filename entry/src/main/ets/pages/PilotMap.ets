@@ -61,11 +61,15 @@ struct PilotMap {
   private locatingTimer: number = -1;
   private mapFallbackTimer: number = -1;
   private meMarker: map.Marker | null = null;
+  // 正在退场（避免重复触发返回）
+  private leaving: boolean = false;
   private meLat: number = 0;
   private meLng: number = 0;
   @State pilotCount: number = 0;
   // 沉浸模式下要避让的状态栏高度（vp）
   @State topInset: number = 0;
+  // 当前设备是否支持沉浸光感材质（不支持就用实心卡片兜底）
+  @State materialSupported: boolean = false;
 
   private mapController: map.MapComponentController | null = null;
   private eventManager: map.MapEventManager | null = null;
@@ -141,7 +145,10 @@ struct PilotMap {
   }
 
   aboutToDisappear(): void {
-    this.restoreImmersive();
+    // 兜底：非返回键离场（如外部路由跳转）时也把窗口恢复
+    if (!this.leaving) {
+      this.restoreImmersive();
+    }
     if (this.loadTimer !== -1) {
       clearTimeout(this.loadTimer);
     }
@@ -164,6 +171,7 @@ struct PilotMap {
     if (err) {
       console.error('【飞手地图】地图初始化失败:', JSON.stringify(err));
       this.statusText = '地图加载失败';
+      promptAction.showToast({ message: '地图加载失败，请退出重试' });
       return;
     }
     this.mapController = controller;
@@ -217,6 +225,7 @@ struct PilotMap {
 
   private applyImmersiveOnce(): void {
     try {
+      this.materialSupported = uiMaterial.isImmersiveMaterialSupported();
       window.getLastWindow(getContext(this)).then((win: window.Window) => {
         win.setWindowLayoutFullScreen(true);
         const dark = this.isSystemDark();
@@ -234,20 +243,36 @@ struct PilotMap {
     }
   }
 
-  private restoreImmersive(): void {
+  // 退出沉浸：恢复成首页的非全屏形态（状态栏用页面底色，和 EntryAbility 里的默认值一致）
+  private async restoreImmersive(): Promise<void> {
     try {
-      window.getLastWindow(getContext(this)).then((win: window.Window) => {
-        win.setWindowLayoutFullScreen(false);
-        win.setWindowSystemBarProperties({
-          statusBarColor: '#00000000',
-          statusBarContentColor: this.isSystemDark() ? '#FFFFFF' : '#14233a',
-          navigationBarColor: '#00000000',
-          navigationBarContentColor: this.isSystemDark() ? '#FFFFFF' : '#14233a'
-        });
-      }).catch(() => {
+      const win = await window.getLastWindow(getContext(this));
+      const dark = this.isSystemDark();
+      await win.setWindowLayoutFullScreen(false);
+      await win.setWindowSystemBarProperties({
+        statusBarColor: dark ? '#121212' : '#E7F8FC',
+        statusBarContentColor: dark ? '#FFFFFF' : '#14233a',
+        navigationBarColor: '#00000000',
+        navigationBarContentColor: dark ? '#FFFFFF' : '#14233a'
       });
     } catch (e) {
     }
+  }
+
+  // 返回首页前先把窗口恢复成非全屏再退栈，否则首页会先按全屏排版、窗口恢复后再缩回，看到内容高度跳一下
+  onBackPress(): boolean {
+    if (this.leaving) {
+      return true;
+    }
+    this.leaving = true;
+    console.info('【飞手地图】onBackPress：先恢复窗口再退栈');
+    this.restoreImmersive().then(() => {
+      console.info('【飞手地图】窗口已恢复，执行 router.back');
+      router.back();
+    }).catch(() => {
+      router.back();
+    });
+    return true;
   }
 
   // 拖动/缩放停下来 400ms 后再拉数据，避免连续手势打多次请求
@@ -321,6 +346,7 @@ struct PilotMap {
     } catch (e) {
       console.error('【飞手地图】拉取附近飞手失败:', JSON.stringify(e));
       this.statusText = '飞手数据加载失败';
+      promptAction.showToast({ message: '飞手数据加载失败，请稍后重试' });
     } finally {
       this.loading = false;
       this.requesting = false;
@@ -923,45 +949,26 @@ struct PilotMap {
         .hitTestBehavior(HitTestMode.Block)
       }
 
-      Column() {
-        // 首屏遮罩期间不显示这个浮动状态，避免和"正在定位/加载地图"重复
-        if (this.mapLoaded && (this.loading || this.pilotCount === 0)) {
-          Row() {
-            LoadingProgress()
-              .width(16)
-              .height(16)
-              .color($r('app.color.text_secondary'))
-            Text(this.statusText)
-              .fontSize(12)
-              .fontColor($r('app.color.text_secondary'))
-              .margin({ left: 6 })
-          }
-          .padding({ left: 12, right: 12, top: 7, bottom: 7 })
-          .backgroundColor($r('app.color.card_bg'))
-          .borderRadius(14)
-          .margin({ left: 16, top: this.topInset + 10 })
-          .shadow({ radius: 10, color: '#1A000000', offsetY: 2 })
-        }
-        Blank()
-      }
-      .width('100%')
-      .height('100%')
-      .alignItems(HorizontalAlign.Start)
-      // 整层只是浮层，不能吞掉地图的点击/手势
-      .hitTestBehavior(HitTestMode.Transparent)
-
-      // 回到我的位置
+      // 回到我的位置：系统符号 + 沉浸光感材质（不支持材质时退回实心卡片，保证可见）
       Row() {
-        Text('◎')
+        SymbolGlyph($r('sys.symbol.scope'))
           .fontSize(20)
-          .fontColor($r('app.color.text_title'))
+          .fontColor([$r('app.color.text_title')])
       }
       .width(44)
       .height(44)
       .justifyContent(FlexAlign.Center)
-      .backgroundColor($r('app.color.card_bg'))
       .borderRadius(22)
-      .shadow({ radius: 12, color: '#1F000000', offsetY: 2 })
+      // 浮层里 systemMaterial 不生效（沉浸光感只作用于 Navigation 标题栏 / TabBar），
+      // 这里用系统背景模糊 + 半透明白 + 细高光边，视觉等同沉浸光感按钮
+      .backgroundBlurStyle(BlurStyle.Thin, {
+        colorMode: ThemeColorMode.SYSTEM,
+        adaptiveColor: AdaptiveColor.AVERAGE,
+        scale: 1
+      })
+      .backgroundColor('#33FFFFFF')
+      .border({ width: 1, color: '#4DFFFFFF' })
+      .shadow({ radius: 10, color: '#1A000000', offsetY: 2 })
       .position({ right: 16, bottom: 40 })
       .onClick(() => this.recenter())
 

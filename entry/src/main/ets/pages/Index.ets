@@ -352,7 +352,8 @@ struct Index {
   @State miniMapHasMe: boolean = false;
   @State miniNeedLocation: boolean = false;
   @State miniLocating: boolean = false;
-  private miniMapLoading: boolean = false;
+  // @State：静态地图生成期间卡片要盖 loading 蒙层
+  @State private miniMapLoading: boolean = false;
   private miniMapTimer: number = -1;
   private miniMapKey: string = '';
   private skeletonTimer: number = -1;
@@ -3642,6 +3643,26 @@ struct Index {
                           console.info('【mini地图】点击卡片');
                           this.openPilotMap();
                         })
+                      // 定位 / 静态地图生成期间：整卡盖一层 loading 蒙层，并挡住点击
+                      if (this.miniLocating || this.miniMapLoading) {
+                        Column() {
+                          LoadingProgress()
+                            .width(26)
+                            .height(26)
+                            .color('#FFFFFF')
+                          Text(this.miniLocating ? '正在定位…' : '正在加载地图…')
+                            .fontSize(12)
+                            .fontColor('rgba(255,255,255,0.92)')
+                            .margin({ top: 8 })
+                        }
+                        .width('100%')
+                        .height('100%')
+                        .justifyContent(FlexAlign.Center)
+                        .alignItems(HorizontalAlign.Center)
+                        .backgroundColor('rgba(0,0,0,0.32)')
+                        .zIndex(12)
+                        .hitTestBehavior(HitTestMode.Block)
+                      }
                       Column() {
                         Text('飞手地图')
                           .fontSize(20)
