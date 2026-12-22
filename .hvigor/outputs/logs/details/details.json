@@ -72,31 +72,31 @@
     "OPTIMIZATION_STRATEGY": "memory",
     "TASK_TIME": {
       "APP": {
-        "PreBuildApp": 294208,
-        "DuplicateDependencyCheck": 105583,
-        "PackageApp": 253294209,
-        "SignPackagesFromApp": 319459,
-        "SignApp": 733693333,
-        "assembleApp": 98334
+        "PreBuildApp": 312875,
+        "DuplicateDependencyCheck": 95000,
+        "PackageApp": 252115917,
+        "SignPackagesFromApp": 320458,
+        "SignApp": 737202125,
+        "assembleApp": 86750
       },
       "923fe53966c6cd9343e11af776cd4b05be315ea4b200b02e4d5dfb0f929b73bf": {
-        "CreateModuleInfo": 239916,
-        "ConfigureCmake": 70667,
-        "PreCheckSyscap": 94917,
-        "GeneratePkgSdkInfo": 421708,
-        "ProcessIntegratedHsp": 239125,
-        "BuildNativeWithCmake": 89459,
-        "SyscapTransform": 6085000,
-        "ProcessStartupConfig": 712709,
-        "BuildNativeWithNinja": 311291,
-        "BuildJS": 547083,
-        "CompileArkTS": 4621046375,
-        "ProcessCompiledResources": 200875,
-        "PackageHap": 576000167,
-        "PackingCheck": 3702584,
-        "SignHap": 1003256583,
-        "CollectDebugSymbol": 1721458,
-        "assembleHap": 60625
+        "CreateModuleInfo": 237125,
+        "ConfigureCmake": 73167,
+        "PreCheckSyscap": 97541,
+        "GeneratePkgSdkInfo": 442083,
+        "ProcessIntegratedHsp": 279125,
+        "BuildNativeWithCmake": 91333,
+        "SyscapTransform": 5788209,
+        "ProcessStartupConfig": 401250,
+        "BuildNativeWithNinja": 138792,
+        "BuildJS": 524250,
+        "CompileArkTS": 2797033291,
+        "ProcessCompiledResources": 203167,
+        "PackageHap": 382683833,
+        "PackingCheck": 3039292,
+        "SignHap": 810931958,
+        "CollectDebugSymbol": 2256375,
+        "assembleHap": 61959
       }
     },
     "CUSTOM_TASK_TIME": {},
@@ -109,8 +109,8 @@
       "ENABLE_CPP_FUNCTION_LEVEL_INCREMENTAL": false
     },
     "CONFIG_PROPERTIES": {},
-    "BUILD_ID": "202612220838275450",
-    "PID": 97595,
-    "TOTAL_TIME": 8077403625
+    "BUILD_ID": "202612220844504380",
+    "PID": 493,
+    "TOTAL_TIME": 5527210042
   }
 }

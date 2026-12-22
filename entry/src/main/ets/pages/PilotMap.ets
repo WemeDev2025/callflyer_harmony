@@ -2,6 +2,7 @@ import { MapComponent, mapCommon, map } from '@kit.MapKit';
 import { AsyncCallback, BusinessError } from '@kit.BasicServicesKit';
 import { common } from '@kit.AbilityKit';
 import { drawing } from '@kit.ArkGraphics2D';
+import { common2D } from '@kit.ArkGraphics2D';
 import { image } from '@kit.ImageKit';
 import { http } from '@kit.NetworkKit';
 import router from '@ohos.router';
@@ -24,6 +25,8 @@ const PILOT_POOL_LIMIT: number = 1200;
 const AVATAR_SIZE: number = 104;
 // 缩放上限：防止暴露飞手精确位置（对齐小程序端的 scale 10 限制）
 const MAX_ZOOM: number = 10;
+// 定位后的默认缩放（与视野习惯保持一致，实际受 MAX_ZOOM 限制）
+const LOCATE_ZOOM: number = MAX_ZOOM;
 
 @Entry
 @Component
@@ -48,9 +51,15 @@ struct PilotMap {
   @State contactLoading: boolean = false;
   @State loading: boolean = true;
   @State statusText: string = '正在定位…';
-  // 首屏定位遮罩：定位回来再放地图，避免先闪一下默认城市
+  // 首屏定位遮罩：定位回来再创建地图，避免先闪一下默认城市再漂移
   @State locating: boolean = true;
+  // 地图组件是否已挂载（定位结果就绪后才创建，保证首帧就落在当前位置）
+  @State mapMounted: boolean = false;
+  // 地图是否已完成首帧加载（只有它变 true 才收起 loading 遮罩）
+  @State mapLoaded: boolean = false;
+  @State overlayText: string = '正在定位…';
   private locatingTimer: number = -1;
+  private mapFallbackTimer: number = -1;
   private meMarker: map.Marker | null = null;
   private meLat: number = 0;
   private meLng: number = 0;
@@ -95,6 +104,7 @@ struct PilotMap {
       if (this.locating) {
         this.locating = false;
         this.statusText = '未获取到定位，先展示默认区域';
+        this.mountMap(DEFAULT_LAT, DEFAULT_LNG);
       }
     }, 6000) as number;
     LocationService.getCurrentLocation(context).then((loc) => {
@@ -105,9 +115,10 @@ struct PilotMap {
       this.locating = false;
       if (!loc) {
         this.statusText = '未获取到定位，先展示默认区域';
+        this.mountMap(DEFAULT_LAT, DEFAULT_LNG);
         return;
       }
-      this.applyMyLocation(loc.latitude, loc.longitude);
+      this.mountMap(loc.latitude, loc.longitude);
     }).catch(() => {
       if (this.locatingTimer !== -1) {
         clearTimeout(this.locatingTimer);
@@ -115,6 +126,7 @@ struct PilotMap {
       }
       this.locating = false;
       this.statusText = '未获取到定位，先展示默认区域';
+      this.mountMap(DEFAULT_LAT, DEFAULT_LNG);
     });
   }
 
@@ -137,6 +149,10 @@ struct PilotMap {
       clearTimeout(this.locatingTimer);
       this.locatingTimer = -1;
     }
+    if (this.mapFallbackTimer !== -1) {
+      clearTimeout(this.mapFallbackTimer);
+      this.mapFallbackTimer = -1;
+    }
     if (this.meMarker) {
       this.meMarker.remove();
       this.meMarker = null;
@@ -153,17 +169,17 @@ struct PilotMap {
     this.mapController = controller;
     this.eventManager = controller.getEventManager();
     this.eventManager.on('mapLoad', () => {
+      // 首帧已出：先无动画把相机对到当前位置，再收掉 loading 遮罩
       if (this.meLat !== 0 || this.meLng !== 0) {
+        this.movedByCode = true;
+        controller.moveCamera(map.newLatLng({ latitude: this.meLat, longitude: this.meLng }, LOCATE_ZOOM));
         this.loadAround(this.meLat, this.meLng, true);
         this.placeMeMarker(this.meLat, this.meLng);
-        return;
+      } else {
+        const target = controller.getCameraPosition().target;
+        this.loadAround(target.latitude, target.longitude, true);
       }
-      if (this.locating) {
-        // 定位还没回来，等 applyMyLocation 里再拉数据
-        return;
-      }
-      const target = controller.getCameraPosition().target;
-      this.loadAround(target.latitude, target.longitude, true);
+      this.markMapLoaded();
     });
     this.eventManager.on('cameraIdle', () => {
       if (this.movedByCode) {
@@ -504,11 +520,24 @@ struct PilotMap {
       canvas.drawCircle(center, center, radius + i);
     }
     canvas.detachBrush();
-    // 圆形裁剪画头像，不要白色描边
+    // 白色描边圈：先铺一个白色实心圆，头像缩进 stroke 画在内部，形成白环
+    const stroke = Math.max(3, Math.round(size * 0.05));
+    brush.setColor(255, 255, 255, 255);
+    canvas.attachBrush(brush);
+    canvas.drawCircle(center, center, radius);
+    canvas.detachBrush();
+    // 圆形裁剪画头像
+    const inner = radius - stroke;
     const path = new drawing.Path();
-    path.addCircle(center, center, radius);
+    path.addCircle(center, center, inner);
     canvas.clipPath(path, drawing.ClipOp.INTERSECT, true);
-    canvas.drawImage(raw, pad, pad);
+    const dst: common2D.Rect = {
+      left: center - inner,
+      top: center - inner,
+      right: center + inner,
+      bottom: center + inner
+    };
+    canvas.drawImageRect(raw, dst);
     return out;
   }
 
@@ -535,18 +564,60 @@ struct PilotMap {
     }
   }
 
-  // 定位成功后：关遮罩 → 相机移到当前位置 → 打"我的位置"点 → 拉视野内飞手
-  private applyMyLocation(lat: number, lng: number): void {
+  // 用定位结果创建地图：把相机初始目标直接写进 mapOptions，首帧就落在当前位置，不做漂移动画
+  private mountMap(lat: number, lng: number): void {
+    this.meLat = lat;
+    this.meLng = lng;
+    this.overlayText = '正在加载地图…';
+    this.mapOptions = {
+      position: {
+        target: { latitude: lat, longitude: lng },
+        zoom: LOCATE_ZOOM
+      },
+      maxZoom: MAX_ZOOM,
+      myLocationControlsEnabled: false,
+      zoomControlsEnabled: false,
+      compassControlsEnabled: false,
+      dayNightMode: mapCommon.DayNightMode.AUTO
+    };
+    if (this.mapMounted) {
+      // 已挂载（如重试定位）：直接无动画对准
+      this.applyMyLocation(lat, lng, false);
+      return;
+    }
+    this.mapMounted = true;
+    // 地图首帧迟迟不来时兜底收遮罩，别一直转圈
+    if (this.mapFallbackTimer !== -1) {
+      clearTimeout(this.mapFallbackTimer);
+    }
+    this.mapFallbackTimer = setTimeout(() => {
+      this.mapFallbackTimer = -1;
+      this.markMapLoaded();
+    }, 8000) as number;
+  }
+
+  private markMapLoaded(): void {
+    if (this.mapFallbackTimer !== -1) {
+      clearTimeout(this.mapFallbackTimer);
+      this.mapFallbackTimer = -1;
+    }
+    this.mapLoaded = true;
+  }
+
+  // 定位后对准当前位置：首次进入无动画（地图本来就在这），手动重定位才用动画
+  private applyMyLocation(lat: number, lng: number, animate: boolean = false): void {
     this.meLat = lat;
     this.meLng = lng;
     this.statusText = '';
     if (!this.mapController) {
-      this.mapOptions.position.target.latitude = lat;
-      this.mapOptions.position.target.longitude = lng;
       return;
     }
     this.movedByCode = true;
-    this.mapController.animateCamera(map.newLatLng({ latitude: lat, longitude: lng }, 12), 400);
+    if (animate) {
+      this.mapController.animateCamera(map.newLatLng({ latitude: lat, longitude: lng }, LOCATE_ZOOM), 400);
+    } else {
+      this.mapController.moveCamera(map.newLatLng({ latitude: lat, longitude: lng }, LOCATE_ZOOM));
+    }
     this.loadAround(lat, lng, true);
     this.placeMeMarker(lat, lng);
   }
@@ -611,7 +682,7 @@ struct PilotMap {
         promptAction.showToast({ message: '未获取到定位' });
         return;
       }
-      this.applyMyLocation(loc.latitude, loc.longitude);
+      this.applyMyLocation(loc.latitude, loc.longitude, true);
     });
   }
 
@@ -823,19 +894,22 @@ struct PilotMap {
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
-      MapComponent({ mapOptions: this.mapOptions, mapCallback: this.mapCallback })
-        .width('100%')
-        .height('100%')
-        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      // 定位结果就绪后才创建地图，首帧直接落在当前位置，不再从默认城市漂移
+      if (this.mapMounted) {
+        MapComponent({ mapOptions: this.mapOptions, mapCallback: this.mapCallback })
+          .width('100%')
+          .height('100%')
+          .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      }
 
-      // 首屏定位遮罩：定位回来再露出地图，直接停在"我的位置"
-      if (this.locating) {
+      // 首屏遮罩：定位 + 地图首帧都好了才露出地图，直接停在"我的位置"
+      if (!this.mapLoaded) {
         Column() {
           LoadingProgress()
             .width(36)
             .height(36)
             .color('#2E7CF6')
-          Text('正在定位…')
+          Text(this.overlayText)
             .fontSize(13)
             .fontColor($r('app.color.text_sheet_meta'))
             .margin({ top: 12 })
@@ -850,7 +924,8 @@ struct PilotMap {
       }
 
       Column() {
-        if (this.loading || this.pilotCount === 0) {
+        // 首屏遮罩期间不显示这个浮动状态，避免和"正在定位/加载地图"重复
+        if (this.mapLoaded && (this.loading || this.pilotCount === 0)) {
           Row() {
             LoadingProgress()
               .width(16)
