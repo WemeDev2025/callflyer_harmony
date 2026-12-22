@@ -31,6 +31,8 @@ export interface BannerItem {
   clickUrl: string;
   // 奖励位字段
   isRewardSlot?: boolean;
+  // 首页轮播里的 mini 飞手地图视窗卡
+  isMapMini?: boolean;
   title?: string;
   subtitle?: string;
   actionText?: string;

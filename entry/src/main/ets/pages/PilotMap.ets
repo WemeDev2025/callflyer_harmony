@@ -48,6 +48,12 @@ struct PilotMap {
   @State contactLoading: boolean = false;
   @State loading: boolean = true;
   @State statusText: string = '正在定位…';
+  // 首屏定位遮罩：定位回来再放地图，避免先闪一下默认城市
+  @State locating: boolean = true;
+  private locatingTimer: number = -1;
+  private meMarker: map.Marker | null = null;
+  private meLat: number = 0;
+  private meLng: number = 0;
   @State pilotCount: number = 0;
   // 沉浸模式下要避让的状态栏高度（vp）
   @State topInset: number = 0;
@@ -79,20 +85,35 @@ struct PilotMap {
     this.applyImmersive();
     // 首屏用缓存/定位到的坐标初始化地图，拿不到就落在默认城市
     const context = getContext(this) as common.UIAbilityContext;
+    this.locating = true;
+    // 定位最多等 6 秒，超时就落到默认区域，不要一直转圈
+    if (this.locatingTimer !== -1) {
+      clearTimeout(this.locatingTimer);
+    }
+    this.locatingTimer = setTimeout(() => {
+      this.locatingTimer = -1;
+      if (this.locating) {
+        this.locating = false;
+        this.statusText = '未获取到定位，先展示默认区域';
+      }
+    }, 6000) as number;
     LocationService.getCurrentLocation(context).then((loc) => {
+      if (this.locatingTimer !== -1) {
+        clearTimeout(this.locatingTimer);
+        this.locatingTimer = -1;
+      }
+      this.locating = false;
       if (!loc) {
         this.statusText = '未获取到定位，先展示默认区域';
         return;
       }
-      this.mapOptions.position.target.latitude = loc.latitude;
-      this.mapOptions.position.target.longitude = loc.longitude;
-      if (this.mapController) {
-        this.movedByCode = true;
-        this.mapController.animateCamera(
-          map.newLatLng({ latitude: loc.latitude, longitude: loc.longitude }, MAX_ZOOM), 300);
-        this.loadAround(loc.latitude, loc.longitude, true);
-      }
+      this.applyMyLocation(loc.latitude, loc.longitude);
     }).catch(() => {
+      if (this.locatingTimer !== -1) {
+        clearTimeout(this.locatingTimer);
+        this.locatingTimer = -1;
+      }
+      this.locating = false;
       this.statusText = '未获取到定位，先展示默认区域';
     });
   }
@@ -112,6 +133,14 @@ struct PilotMap {
     if (this.loadTimer !== -1) {
       clearTimeout(this.loadTimer);
     }
+    if (this.locatingTimer !== -1) {
+      clearTimeout(this.locatingTimer);
+      this.locatingTimer = -1;
+    }
+    if (this.meMarker) {
+      this.meMarker.remove();
+      this.meMarker = null;
+    }
     this.clearMarkers();
   }
 
@@ -124,6 +153,15 @@ struct PilotMap {
     this.mapController = controller;
     this.eventManager = controller.getEventManager();
     this.eventManager.on('mapLoad', () => {
+      if (this.meLat !== 0 || this.meLng !== 0) {
+        this.loadAround(this.meLat, this.meLng, true);
+        this.placeMeMarker(this.meLat, this.meLng);
+        return;
+      }
+      if (this.locating) {
+        // 定位还没回来，等 applyMyLocation 里再拉数据
+        return;
+      }
       const target = controller.getCameraPosition().target;
       this.loadAround(target.latitude, target.longitude, true);
     });
@@ -497,6 +535,72 @@ struct PilotMap {
     }
   }
 
+  // 定位成功后：关遮罩 → 相机移到当前位置 → 打"我的位置"点 → 拉视野内飞手
+  private applyMyLocation(lat: number, lng: number): void {
+    this.meLat = lat;
+    this.meLng = lng;
+    this.statusText = '';
+    if (!this.mapController) {
+      this.mapOptions.position.target.latitude = lat;
+      this.mapOptions.position.target.longitude = lng;
+      return;
+    }
+    this.movedByCode = true;
+    this.mapController.animateCamera(map.newLatLng({ latitude: lat, longitude: lng }, 12), 400);
+    this.loadAround(lat, lng, true);
+    this.placeMeMarker(lat, lng);
+  }
+
+  private async placeMeMarker(lat: number, lng: number): Promise<void> {
+    if (!this.mapController) {
+      return;
+    }
+    try {
+      if (this.meMarker) {
+        this.meMarker.remove();
+        this.meMarker = null;
+      }
+      const icon = await this.drawMeIcon(60);
+      if (!this.mapController) {
+        return;
+      }
+      this.meMarker = await this.mapController.addMarker({
+        position: { latitude: lat, longitude: lng },
+        icon: icon,
+        clickable: false,
+        zIndex: 0
+      });
+    } catch (e) {
+      console.info('【飞手地图】我的位置点位失败:', JSON.stringify(e));
+    }
+  }
+
+  // 画"我的位置"圆点：淡蓝光晕 + 白环 + 蓝心
+  private async drawMeIcon(size: number): Promise<image.PixelMap> {
+    const options: image.InitializationOptions = {
+      size: { width: size, height: size },
+      pixelFormat: image.PixelMapFormat.RGBA_8888,
+      editable: true
+    };
+    const out = await image.createPixelMap(new ArrayBuffer(size * size * 4), options);
+    const canvas = new drawing.Canvas(out);
+    const center = size / 2;
+    const brush = new drawing.Brush();
+    brush.setColor(48, 46, 124, 246);
+    canvas.attachBrush(brush);
+    canvas.drawCircle(center, center, size * 0.46);
+    canvas.detachBrush();
+    brush.setColor(255, 255, 255, 255);
+    canvas.attachBrush(brush);
+    canvas.drawCircle(center, center, size * 0.30);
+    canvas.detachBrush();
+    brush.setColor(255, 46, 124, 246);
+    canvas.attachBrush(brush);
+    canvas.drawCircle(center, center, size * 0.21);
+    canvas.detachBrush();
+    return out;
+  }
+
   private recenter(): void {
     if (!this.mapController) {
       return;
@@ -507,10 +611,7 @@ struct PilotMap {
         promptAction.showToast({ message: '未获取到定位' });
         return;
       }
-      this.movedByCode = true;
-      this.mapController?.animateCamera(
-        map.newLatLng({ latitude: loc.latitude, longitude: loc.longitude }, MAX_ZOOM), 300);
-      this.loadAround(loc.latitude, loc.longitude, true);
+      this.applyMyLocation(loc.latitude, loc.longitude);
     });
   }
 
@@ -726,6 +827,27 @@ struct PilotMap {
         .width('100%')
         .height('100%')
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+
+      // 首屏定位遮罩：定位回来再露出地图，直接停在"我的位置"
+      if (this.locating) {
+        Column() {
+          LoadingProgress()
+            .width(36)
+            .height(36)
+            .color('#2E7CF6')
+          Text('正在定位…')
+            .fontSize(13)
+            .fontColor($r('app.color.text_sheet_meta'))
+            .margin({ top: 12 })
+        }
+        .width('100%')
+        .height('100%')
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .backgroundColor($r('app.color.page_bg'))
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+        .hitTestBehavior(HitTestMode.Block)
+      }
 
       Column() {
         if (this.loading || this.pilotCount === 0) {

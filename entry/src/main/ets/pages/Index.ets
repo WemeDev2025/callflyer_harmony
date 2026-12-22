@@ -26,10 +26,27 @@ import fileUri from '@ohos.file.fileuri';
 import ConfigurationConstant from '@ohos.app.ability.ConfigurationConstant';
 import dataPreferences from '@ohos.data.preferences';
 import { notificationManager } from '@kit.NotificationKit';
+import { staticMap, mapCommon } from '@kit.MapKit';
+import { image } from '@kit.ImageKit';
 
 // Preferences 存储配置（与 EntryAbility 保持一致）
 const PREFS_NAME = 'callflyer_prefs';
 const KEY_NOTIFICATION_REFUSED = 'notification_refused'; // 记录通知权限是否被用户拒绝
+
+// mini 飞手地图视窗：静态地图请求尺寸（px），比例贴近卡片 354x204
+const MINI_MAP_W: number = 512;
+const MINI_MAP_H: number = 296;
+
+export interface MiniMapPoint {
+  x: number;
+  y: number;
+  avatar: string;
+}
+
+interface MiniMapGeo {
+  lat: number;
+  lng: number;
+}
 
 // 默认头像
 const DEFAULT_AVATAR = 'https://wetofly.com/data/image/avatar_placeholder.webp';
@@ -329,6 +346,15 @@ struct Index {
   @State locationPermissionDenied: boolean = false;  // 位置权限未授权
   private pilotsLat: number = 39.9;
   private pilotsLng: number = 116.4;
+  // mini 飞手地图视窗（首页轮播第二页）
+  @State miniMapPixel: image.PixelMap | undefined = undefined;
+  @State miniMapPoints: MiniMapPoint[] = [];
+  @State miniMapHasMe: boolean = false;
+  @State miniNeedLocation: boolean = false;
+  @State miniLocating: boolean = false;
+  private miniMapLoading: boolean = false;
+  private miniMapTimer: number = -1;
+  private miniMapKey: string = '';
   private skeletonTimer: number = -1;
 
   // 任务列表
@@ -471,6 +497,10 @@ struct Index {
     console.info('【协议检查】onPageShow called, opened=' + this.isDialogOpened);
     // 未同意就弹窗；从协议页返回时弹窗已随按钮关闭，这里会自动再弹一次
     this.checkAgreementStatus();
+    // mini 地图视窗按当前定位/飞手刷新（参数未变时会直接复用已生成的静态图）
+    this.checkLocationPermissionState();
+    this.ensureLocationForMiniMap();
+    this.scheduleMiniMap(600);
   }
 
   // 手机号脱敏
@@ -1081,7 +1111,8 @@ struct Index {
       });
       console.info('【轮播图】过滤后数量: ' + baseBanners.length + ', 原始数量: ' + allBanners.length);
       const rewardBanner = this.getRewardBanner();
-      const newBannerCache = [rewardBanner, ...baseBanners];
+      const mapMiniBanner = this.getMapMiniBanner();
+      const newBannerCache = [rewardBanner, mapMiniBanner, ...baseBanners];
 
       // 比对 rewardBanner 的关键字段，只有真正变化时才更新
       const prevRewardBanner = this.bannerCache[0];
@@ -1091,8 +1122,9 @@ struct Index {
         prevRewardBanner.actionText !== rewardBanner.actionText;
 
       // 比对 baseBanners（过滤后）
-      const prevBaseBanners = prevRewardBanner ? this.bannerCache.slice(1) : [];
+      const prevBaseBanners = prevRewardBanner ? this.bannerCache.slice(2) : [];
       const prevBaseBannersFiltered = prevBaseBanners.filter((b: BannerItem) => {
+        if (b.isMapMini) return false;
         const clickPage = b.clickPage || '';
         return !(clickPage === 'pages/pilot-map/index' || clickPage === '/pages/pilot-map/index');
       });
@@ -1109,7 +1141,7 @@ struct Index {
     } catch {
       if (this.imageList.length === 0) {
         const rewardBanner = this.getRewardBanner();
-        this.imageList = [rewardBanner, ...this.getDefaultBanners()];
+        this.imageList = [rewardBanner, this.getMapMiniBanner(), ...this.getDefaultBanners()];
       }
     }
     this.bannerLoaded = true;
@@ -1541,6 +1573,7 @@ struct Index {
     }
     this.pilotsLoading = false;
     this.stopSkeletonShimmer();
+    this.scheduleMiniMap(200);
   }
 
   // 加载附近飞手（静默刷新，不请求权限，使用已有坐标）
@@ -1587,6 +1620,7 @@ struct Index {
     }
     this.pilotsLoading = false;
     this.stopSkeletonShimmer();
+    this.scheduleMiniMap(200);
   }
 
   async loadOrders(refresh: boolean = false, loadMore: boolean = false) {
@@ -2115,6 +2149,221 @@ struct Index {
     return [
       { uid: '1', src: 'https://wetofly.com/data/banner/banner1.png', isVideoBanner: false, videoUrl: '', clickType: 'none', clickPage: '', clickUrl: '' }
     ];
+  }
+
+  // ───────── mini 飞手地图视窗（首页轮播第二页，Map Kit 静态地图） ─────────
+
+  private openPilotMap(): void {
+    console.info('【地图跳转】轮播 mini 飞手地图卡');
+    router.pushUrl({ url: 'pages/PilotMap' });
+  }
+
+  private scheduleMiniMap(delay: number): void {
+    if (this.miniMapTimer !== -1) {
+      clearTimeout(this.miniMapTimer);
+    }
+    this.miniMapTimer = setTimeout(() => {
+      this.miniMapTimer = -1;
+      this.buildMiniMap();
+    }, delay) as number;
+  }
+
+  // 取距离我最近的 3 位有坐标的飞手
+  private pickMiniMapPilots(): PilotItem[] {
+    const source: PilotItem[] = this.pilots.length > 0 ? this.pilots : this.pilotsCache;
+    const list: PilotItem[] = [];
+    for (const item of source) {
+      if (item.latitude !== undefined && item.longitude !== undefined && item.latitude !== 0 &&
+        item.longitude !== 0) {
+        list.push(item);
+      }
+    }
+    list.sort((a: PilotItem, b: PilotItem) => {
+      const da: number = this.distanceMeters(this.pilotsLat, this.pilotsLng, a.latitude as number, a.longitude as number);
+      const db: number = this.distanceMeters(this.pilotsLat, this.pilotsLng, b.latitude as number, b.longitude as number);
+      return da - db;
+    });
+    return list.slice(0, 3);
+  }
+
+  private distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+    const dx: number = (lng2 - lng1) * 111320 * Math.cos(lat1 * Math.PI / 180);
+    const dy: number = (lat2 - lat1) * 110540;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  private mercatorX(lng: number, z: number): number {
+    return (lng + 180) / 360 * 256 * Math.pow(2, z);
+  }
+
+  private mercatorY(lat: number, z: number): number {
+    const s: number = Math.sin(lat * Math.PI / 180);
+    return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * Math.pow(2, z);
+  }
+
+  // 没拿到真实定位时，用最近飞手当中心；再没有就退回上海
+  private resolveMiniMapCenter(points: PilotItem[]): MiniMapGeo {
+    const usingDefault: boolean = this.pilotsLat === 39.9 && this.pilotsLng === 116.4;
+    if (!usingDefault) {
+      return { lat: this.pilotsLat, lng: this.pilotsLng };
+    }
+    if (points.length > 0) {
+      return { lat: points[0].latitude as number, lng: points[0].longitude as number };
+    }
+    return { lat: 31.2304, lng: 121.4737 };
+  }
+
+  // 让最近的点都落在视野内（半径约 34% 图宽），zoom 限制 9~14
+  private computeMiniMapZoom(center: MiniMapGeo, points: PilotItem[]): number {
+    let maxD: number = 0;
+    for (const item of points) {
+      const d: number = this.distanceMeters(center.lat, center.lng, item.latitude as number, item.longitude as number);
+      if (d > maxD) {
+        maxD = d;
+      }
+    }
+    if (maxD < 300) {
+      return 14;
+    }
+    const mpp0: number = 156543.03392 * Math.cos(center.lat * Math.PI / 180);
+    const targetMpp: number = maxD / (0.34 * MINI_MAP_W);
+    const z: number = Math.floor(Math.log2(mpp0 / targetMpp));
+    return Math.min(14, Math.max(9, z));
+  }
+
+  private projectMiniMapPoints(center: MiniMapGeo, z: number, points: PilotItem[]): MiniMapPoint[] {
+    const cx: number = this.mercatorX(center.lng, z);
+    const cy: number = this.mercatorY(center.lat, z);
+    const result: MiniMapPoint[] = [];
+    for (const item of points) {
+      const fx: number = 0.5 + (this.mercatorX(item.longitude as number, z) - cx) / MINI_MAP_W;
+      const fy: number = 0.5 + (this.mercatorY(item.latitude as number, z) - cy) / MINI_MAP_H;
+      if (fx > 0.07 && fx < 0.93 && fy > 0.1 && fy < 0.86) {
+        result.push({ x: fx, y: fy, avatar: item.avatar });
+      }
+    }
+    return result;
+  }
+
+  // 未授权定位时，卡片上给一个"开启定位"入口
+  private checkLocationPermissionState(): void {
+    try {
+      const uiCtx: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
+      const atManager = abilityAccessCtrl.createAtManager();
+      const status = atManager.checkAccessTokenSync(uiCtx.applicationInfo.accessTokenId,
+        'ohos.permission.APPROXIMATELY_LOCATION');
+      this.miniNeedLocation = status !== abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED;
+    } catch (e) {
+      this.miniNeedLocation = false;
+    }
+  }
+
+  private async requestMiniMapLocation(): Promise<void> {
+    if (this.miniLocating) {
+      return;
+    }
+    this.miniLocating = true;
+    try {
+      const ctx: Context = getContext(this) as Context;
+      const loc = await LocationService.getCurrentLocation(ctx);
+      if (loc === null) {
+        this.miniNeedLocation = true;
+        promptAction.showToast({ message: '未获取定位权限，可在系统设置中允许' });
+      } else {
+        this.pilotsLat = loc.latitude;
+        this.pilotsLng = loc.longitude;
+        this.miniNeedLocation = false;
+        this.miniMapKey = '';
+        const result = await fetchNearbyPilots(this.pilotsLat, this.pilotsLng, 1, 50);
+        this.pilotsCache = result.pilots;
+        this.pilots = result.pilots.slice(0, 7);
+        this.scheduleMiniMap(100);
+      }
+    } catch (e) {
+      console.info('【mini地图】请求定位失败: ' + JSON.stringify(e));
+    }
+    this.miniLocating = false;
+  }
+
+  // 已经授权定位但本次还没拿到坐标时，静默补一次，避免卡片中心停在默认城市
+  private async ensureLocationForMiniMap(): Promise<void> {
+    if (this.locationPermissionDenied) {
+      return;
+    }
+    if (this.pilotsLat !== 39.9 || this.pilotsLng !== 116.4) {
+      return;
+    }
+    try {
+      const uiCtx: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
+      const atManager = abilityAccessCtrl.createAtManager();
+      const status = atManager.checkAccessTokenSync(uiCtx.applicationInfo.accessTokenId,
+        'ohos.permission.APPROXIMATELY_LOCATION');
+      if (status !== abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED) {
+        return;
+      }
+      const loc = await LocationService.getCurrentLocation(uiCtx);
+      if (loc === null) {
+        return;
+      }
+      this.pilotsLat = loc.latitude;
+      this.pilotsLng = loc.longitude;
+      const result = await fetchNearbyPilots(this.pilotsLat, this.pilotsLng, 1, 50);
+      this.pilotsCache = result.pilots;
+      this.pilots = result.pilots.slice(0, 7);
+      this.scheduleMiniMap(100);
+    } catch (e) {
+      console.info('【mini地图】静默定位失败: ' + JSON.stringify(e));
+    }
+  }
+
+  private async buildMiniMap(): Promise<void> {
+    if (this.miniMapLoading) {
+      return;
+    }
+    const points: PilotItem[] = this.pickMiniMapPilots();
+    const center: MiniMapGeo = this.resolveMiniMapCenter(points);
+    const z: number = this.computeMiniMapZoom(center, points);
+    const usingDefault: boolean = this.pilotsLat === 39.9 && this.pilotsLng === 116.4;
+    const key: string = center.lat.toFixed(4) + ',' + center.lng.toFixed(4) + ',' + z.toString();
+    if (key === this.miniMapKey && this.miniMapPixel !== undefined) {
+      return;
+    }
+    this.miniMapLoading = true;
+    try {
+      const ctx: Context = getContext(this) as Context;
+      const dark: boolean = this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      const options: staticMap.StaticMapOptions = {
+        location: { latitude: center.lat, longitude: center.lng },
+        zoom: z,
+        imageWidth: MINI_MAP_W,
+        imageHeight: MINI_MAP_H,
+        scale: 2,
+        logoAlignment: mapCommon.LogoAlignment.TOP_START,
+        dayNightMode: dark ? mapCommon.DayNightMode.NIGHT : mapCommon.DayNightMode.DAY
+      };
+      const pixel: image.PixelMap = await staticMap.getMapImage(ctx, options);
+      this.miniMapPixel = pixel;
+      this.miniMapKey = key;
+      this.miniMapPoints = this.projectMiniMapPoints(center, z, points);
+      this.miniMapHasMe = !usingDefault;
+      console.info('【mini地图】静态地图就绪 zoom=' + z.toString() + ' 点位=' + this.miniMapPoints.length.toString());
+    } catch (e) {
+      console.info('【mini地图】静态地图失败: ' + JSON.stringify(e));
+    }
+    this.miniMapLoading = false;
+  }
+
+  getMapMiniBanner(): BannerItem {
+    return {
+      uid: 'map_mini_1',
+      src: '',
+      isVideoBanner: false,
+      videoUrl: '',
+      clickType: 'page',
+      clickPage: 'pages/PilotMap',
+      clickUrl: '',
+      isMapMini: true
+    };
   }
 
   getRewardBanner(): BannerItem {
@@ -3308,6 +3557,142 @@ struct Index {
                     .height('100%')
                     .borderRadius(18)
                     .clip(true)
+                  } else if (item.isMapMini) {
+                    // mini 飞手地图视窗：Map Kit 静态地图 + 按经纬度投影的飞手头像点位
+                    Stack({ alignContent: Alignment.BottomStart }) {
+                      if (this.miniMapPixel !== undefined) {
+                        Image(this.miniMapPixel)
+                          .width('100%')
+                          .height('100%')
+                          .objectFit(ImageFit.Cover)
+                          .onClick(() => {
+                            this.openPilotMap();
+                          })
+                      } else {
+                        Image($r('app.media.banner_pilot_map'))
+                          .width('100%')
+                          .height('100%')
+                          .objectFit(ImageFit.Cover)
+                          .onClick(() => {
+                            this.openPilotMap();
+                          })
+                        // 降级图在深色模式压暗，避免过亮
+                        Column()
+                          .width('100%')
+                          .height('100%')
+                          .backgroundColor(this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ?
+                            'rgba(0,0,0,0.32)' : 'rgba(0,0,0,0)')
+                      }
+                      // 我的位置
+                      if (this.miniMapHasMe && this.miniMapPixel !== undefined) {
+                        Stack({ alignContent: Alignment.Center }) {
+                          Column()
+                            .width(26)
+                            .height(26)
+                            .borderRadius(13)
+                            .backgroundColor('rgba(46,124,246,0.18)')
+                          Column()
+                            .width(13)
+                            .height(13)
+                            .borderRadius(7)
+                            .backgroundColor('#2E7CF6')
+                            .border({ width: 2, color: '#FFFFFF' })
+                        }
+                        .width(26)
+                        .height(26)
+                        .position({ x: '50%', y: '50%' })
+                        .translate({ x: -13, y: -13 })
+                        .hitTestBehavior(HitTestMode.None)
+                      }
+                      // 飞手头像点位
+                      ForEach(this.miniMapPoints, (point: MiniMapPoint, index: number) => {
+                        Image(point.avatar)
+                          .width(34)
+                          .height(34)
+                          .borderRadius(17)
+                          .objectFit(ImageFit.Cover)
+                          .border({ width: 2, color: '#FFFFFF' })
+                          .position({ x: (point.x * 100) + '%', y: (point.y * 100) + '%' })
+                          .translate({ x: -17, y: -17 })
+                          .shadow({ radius: 6, color: 'rgba(0,0,0,0.22)', offsetX: 0, offsetY: 2 })
+                          .hitTestBehavior(HitTestMode.None)
+                      }, (point: MiniMapPoint, index: number) => point.avatar + '_' + index.toString())
+                      // 底部渐变，保证文案可读
+                      Column()
+                        .width('100%')
+                        .height(130)
+                        .linearGradient({
+                          direction: GradientDirection.Bottom,
+                          colors: [['rgba(0,0,0,0)', 0], ['rgba(0,0,0,0.55)', 1]]
+                        })
+                        .onClick(() => {
+                          this.openPilotMap();
+                        })
+                      // 整卡点击层（放在最上层，保证地图主体区域也能点）
+                      Column()
+                        .width('100%')
+                        .height('100%')
+                        .linearGradient({
+                          direction: GradientDirection.Bottom,
+                          colors: [['rgba(0,0,0,0.004)', 0], ['rgba(0,0,0,0.004)', 1]]
+                        })
+                        .hitTestBehavior(HitTestMode.Block)
+                        .zIndex(10)
+                        .onClick(() => {
+                          console.info('【mini地图】点击卡片');
+                          this.openPilotMap();
+                        })
+                      Column() {
+                        Text('飞手地图')
+                          .fontSize(20)
+                          .fontWeight(700)
+                          .fontColor('#FFFFFF')
+                        Text('附近 ' + this.pilots.length + ' 位飞手 · 点击查看')
+                          .fontSize(12)
+                          .fontColor('rgba(255,255,255,0.85)')
+                          .margin({ top: 4 })
+                        if (this.miniNeedLocation) {
+                          Row() {
+                            if (this.miniLocating) {
+                              LoadingProgress()
+                                .width(12)
+                                .height(12)
+                                .color('#1F2A44')
+                                .margin({ right: 6 })
+                            }
+                            Text(this.miniLocating ? '定位中…' : '开启定位')
+                              .fontSize(12)
+                              .fontWeight(600)
+                              .fontColor('#1F2A44')
+                          }
+                          .padding({ left: 12, right: 14, top: 6, bottom: 6 })
+                          .backgroundColor('rgba(255,255,255,0.94)')
+                          .borderRadius(15)
+                          .margin({ top: 10 })
+                          .focusOnTouch(false)
+                          .onClick(() => {
+                            console.info('【mini地图】点击开启定位');
+                            this.requestMiniMapLocation();
+                          })
+                        }
+                      }
+                      .alignItems(HorizontalAlign.Start)
+                      .margin({ left: 18, bottom: 16 })
+                      .zIndex(11)
+                      .onClick(() => {
+                        this.openPilotMap();
+                      })
+                    }
+                    .width('100%')
+                    .height('100%')
+                    .borderRadius(18)
+                    .clip(true)
+                    .gesture(
+                      TapGesture({ count: 1 })
+                        .onAction(() => {
+                          this.openPilotMap();
+                        })
+                    )
                   } else {
                     Image(item.src)
                       .width('100%')
@@ -3512,8 +3897,9 @@ struct Index {
 
               if (this.currentTab === 'pilots') {
                 Image($r('app.media.icon_map'))
-                  .width(22)
-                  .height(22)
+                  .width(34)
+                  .height(20)
+                  .objectFit(ImageFit.Contain)
                   .colorFilter(this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ? WHITE_FILL_MATRIX : null)
                   .margin({ right: 12 })
                   .onClick(() => {
@@ -3561,6 +3947,7 @@ struct Index {
       .hideBackButton(true)
       .backgroundColor(this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ? '#121212' : '#E7F8FC')
       .titleBar({ style: { scrollEffectOpts: { enableScrollEffect: false } } })
+      .titleMode(HdsNavigationTitleMode.MINI)
       .systemBarStyle(
         { statusBarContentColor: this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ? '#E5FFFFFF' : '#E5020202' },
         { statusBarContentColor: this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ? '#E5FFFFFF' : '#E5020202' }

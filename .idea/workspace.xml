@@ -4,10 +4,19 @@
     <list default="true" id="3d039074-0630-4db2-9bde-dfccfe62564d" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.hvigor/cache/file-cache.json" beforeDir="false" afterPath="$PROJECT_DIR$/.hvigor/cache/file-cache.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.hvigor/cache/last-build-info.json" beforeDir="false" afterPath="$PROJECT_DIR$/.hvigor/cache/last-build-info.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.hvigor/cache/meta.json" beforeDir="false" afterPath="$PROJECT_DIR$/.hvigor/cache/meta.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.hvigor/cache/task-cache.json" beforeDir="false" afterPath="$PROJECT_DIR$/.hvigor/cache/task-cache.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.hvigor/outputs/build-logs/build.log" beforeDir="false" afterPath="$PROJECT_DIR$/.hvigor/outputs/build-logs/build.log" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.hvigor/outputs/logs/details/details.json" beforeDir="false" afterPath="$PROJECT_DIR$/.hvigor/outputs/logs/details/details.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/.deveco/module/entry.cache.json" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/.deveco/module/entry.cache.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/.deveco/project.cache.json" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/.deveco/project.cache.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/modules/callflyer_Harmony.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/modules/callflyer_Harmony.iml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build-profile.json5" beforeDir="false" afterPath="$PROJECT_DIR$/build-profile.json5" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/entry/src/main/ets/entryability/EntryAbility.ets" beforeDir="false" afterPath="$PROJECT_DIR$/entry/src/main/ets/entryability/EntryAbility.ets" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/entry/src/main/ets/pages/Index.ets" beforeDir="false" afterPath="$PROJECT_DIR$/entry/src/main/ets/pages/Index.ets" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/entry/src/main/ets/service/ApiService.ets" beforeDir="false" afterPath="$PROJECT_DIR$/entry/src/main/ets/service/ApiService.ets" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/entry/src/main/resources/base/profile/main_pages.json" beforeDir="false" afterPath="$PROJECT_DIR$/entry/src/main/resources/base/profile/main_pages.json" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -62,9 +71,12 @@
     "192.168.5.3:32819": "5378649431788307221388",
     "192.168.5.3:33881": "5373717631787586541511",
     "192.168.5.3:34521": "5376845851788354921302",
+    "192.168.5.3:40881": "5370121091788403542792",
     "192.168.5.3:45003": "5369309421788191161510",
     "192.168.5.3:45665": "5370080481786945761257",
     "192.168.5.3:46611": "5379178511788188577174",
+    "192.168.5.4:38481": "5370770001791203972425",
+    "192.168.5.4:44167": "5376415951792896422303",
     "192.168.50.214:34161": "5375584241779632050434",
     "192.168.50.214:34695": "5374359851779594167522",
     "192.168.50.214:35605": "5369803591780236030163",
@@ -74,6 +86,8 @@
     "192.168.50.214:44017": "5378756181780295388792",
     "192.168.50.214:44583": "5375637881782820692055",
     "192.168.50.214:44995": "5378756181780458700587",
+    "192.168.50.230:33831": "5369148271791021061518",
+    "192.168.50.230:36573": "5378617911797245527822",
     "192.168.50.230:37131": "5369492141786694716012",
     "192.168.50.230:38201": "5372838081784098633149",
     "192.168.50.230:40719": "5372838081784098170819",
@@ -103,20 +117,21 @@
     "192.168.71.90:46185": "5376603761788186761924",
     "7FC0226226004081": "5374074141783674129135",
     "Application.entry.executor": "Run",
-    "MODULE_HAP_TIME": "{\"192.168.71.127:40809entry\":\"2026-05-27T02:33:59.494006512Z\",\"192.168.50.214:34161entry\":\"2026-05-24T14:14:08.161496118Z\",\"192.168.71.127:34161entry\":\"2026-05-25T00:31:05.456867762Z\",\"7FC0226226004081entry\":\"2026-07-10T09:02:08.235881590Z\",\"192.168.50.214:44995entry\":\"2026-06-03T03:51:39.330928287Z\",\"192.168.1.183:40255entry\":\"2026-07-10T08:45:27.513268357Z\",\"192.168.5.3:32819entry\":\"2026-09-02T00:00:20.214554940Z\",\"192.168.71.90:40273entry\":\"2026-09-02T01:35:43.738215313Z\",\"192.168.71.127:38201entry\":\"2026-05-24T09:32:45.422305417Z\",\"192.168.50.214:35605entry\":\"2026-05-31T00:24:36.355240378Z\",\"192.168.71.90:42953entry\":\"2026-09-01T23:52:38.937131747Z\",\"192.168.71.127:45769entry\":\"2026-05-30T01:43:51.055201363Z\",\"192.168.50.214:44583entry\":\"2026-06-30T11:58:10.378824521Z\",\"192.168.71.127:46089entry\":\"2026-06-28T10:18:57.634035196Z\",\"192.168.50.230:46551entry\":\"2026-09-02T01:35:43.738215313Z\",\"192.168.71.127:40461entry\":\"2026-05-31T00:24:36.355240378Z\",\"192.168.50.230:37131entry\":\"2026-08-14T08:04:20.501426247Z\",\"192.168.71.127:38361entry\":\"2026-05-30T01:02:35.868057257Z\",\"192.168.50.214:44017entry\":\"2026-06-01T06:29:47.295432983Z\",\"192.168.71.87:45665entry\":\"2026-08-17T03:51:28.699207651Z\",\"192.168.71.127:46271entry\":\"2026-05-25T23:58:43.556206129Z\",\"192.168.71.127:37023entry\":\"2026-05-26T00:19:17.324463007Z\",\"192.168.71.127:34943entry\":\"2026-05-27T02:59:06.978485292Z\",\"192.168.71.87:37131entry\":\"2026-08-15T11:25:36.460708735Z\",\"192.168.71.127:43097entry\":\"2026-05-30T04:14:57.296886492Z\",\"192.168.5.3:33881entry\":\"2026-08-24T15:48:59.233927127Z\",\"192.168.50.230:40719entry\":\"2026-07-15T06:49:30.127899027Z\",\"192.168.5.3:45665entry\":\"2026-08-17T05:49:04.181206081Z\",\"192.168.50.214:34695entry\":\"2026-05-24T03:42:45.893971550Z\",\"192.168.71.127:34695entry\":\"2026-05-24T07:45:52.898805794Z\",\"192.168.50.230:42505entry\":\"2026-08-31T12:07:51.954245280Z\",\"127.0.0.1:5555entry\":\"2026-08-15T11:15:07.693744502Z\",\"192.168.5.3:46611entry\":\"2026-08-31T15:02:41.336913515Z\",\"192.168.50.230:38201entry\":\"2026-07-15T06:57:10.814163831Z\",\"192.168.71.127:40417entry\":\"2026-06-03T12:04:09.974537016Z\",\"192.168.71.90:41125entry\":\"2026-09-02T01:35:43.738215313Z\",\"192.168.71.90:46185entry\":\"2026-08-31T14:32:40.752340561Z\",\"192.168.5.3:45003entry\":\"2026-08-31T15:46:00.211516622Z\",\"192.168.71.127:38463entry\":\"2026-06-28T10:15:24.635462229Z\",\"192.168.71.127:37989entry\":\"2026-06-28T10:46:41.563217947Z\",\"192.168.50.214:43351entry\":\"2026-06-01T02:35:26.463248982Z\",\"192.168.50.214:37263entry\":\"2026-06-29T07:15:02.081164545Z\",\"192.168.50.214:40255entry\":\"2026-06-30T11:58:10.378824521Z\",\"192.168.5.3:34521entry\":\"2026-09-02T13:15:19.827677320Z\",\"192.168.71.90:34157entry\":\"2026-09-01T13:35:40.054562052Z\"}",
+    "MODULE_HAP_TIME": "{\"192.168.71.127:40809entry\":\"2026-05-27T02:33:59.494006512Z\",\"192.168.71.127:34161entry\":\"2026-05-25T00:31:05.456867762Z\",\"7FC0226226004081entry\":\"2026-07-10T09:02:08.235881590Z\",\"192.168.50.214:35605entry\":\"2026-05-31T00:24:36.355240378Z\",\"192.168.71.90:42953entry\":\"2026-09-01T23:52:38.937131747Z\",\"192.168.5.4:38481entry\":\"2026-10-05T12:38:56.976679205Z\",\"192.168.50.214:44583entry\":\"2026-06-30T11:58:10.378824521Z\",\"192.168.50.230:46551entry\":\"2026-09-02T01:35:43.738215313Z\",\"192.168.71.127:38361entry\":\"2026-05-30T01:02:35.868057257Z\",\"192.168.71.127:37023entry\":\"2026-05-26T00:19:17.324463007Z\",\"192.168.71.127:34943entry\":\"2026-05-27T02:59:06.978485292Z\",\"192.168.71.87:37131entry\":\"2026-08-15T11:25:36.460708735Z\",\"192.168.50.230:40719entry\":\"2026-07-15T06:49:30.127899027Z\",\"192.168.5.3:45665entry\":\"2026-08-17T05:49:04.181206081Z\",\"192.168.50.214:34695entry\":\"2026-05-24T03:42:45.893971550Z\",\"192.168.71.127:34695entry\":\"2026-05-24T07:45:52.898805794Z\",\"192.168.50.230:42505entry\":\"2026-08-31T12:07:51.954245280Z\",\"127.0.0.1:5555entry\":\"2026-08-15T11:15:07.693744502Z\",\"192.168.71.90:41125entry\":\"2026-09-02T01:35:43.738215313Z\",\"192.168.5.3:45003entry\":\"2026-08-31T15:46:00.211516622Z\",\"192.168.71.127:38463entry\":\"2026-06-28T10:15:24.635462229Z\",\"192.168.50.214:43351entry\":\"2026-06-01T02:35:26.463248982Z\",\"192.168.71.90:34157entry\":\"2026-09-01T13:35:40.054562052Z\",\"192.168.50.214:34161entry\":\"2026-05-24T14:14:08.161496118Z\",\"192.168.50.214:44995entry\":\"2026-06-03T03:51:39.330928287Z\",\"192.168.1.183:40255entry\":\"2026-07-10T08:45:27.513268357Z\",\"192.168.5.3:32819entry\":\"2026-09-02T00:00:20.214554940Z\",\"192.168.71.90:40273entry\":\"2026-09-02T01:35:43.738215313Z\",\"192.168.71.127:38201entry\":\"2026-05-24T09:32:45.422305417Z\",\"192.168.71.127:45769entry\":\"2026-05-30T01:43:51.055201363Z\",\"192.168.71.127:46089entry\":\"2026-06-28T10:18:57.634035196Z\",\"192.168.71.127:40461entry\":\"2026-05-31T00:24:36.355240378Z\",\"192.168.50.230:37131entry\":\"2026-08-14T08:04:20.501426247Z\",\"192.168.50.214:44017entry\":\"2026-06-01T06:29:47.295432983Z\",\"192.168.71.87:45665entry\":\"2026-08-17T03:51:28.699207651Z\",\"192.168.71.127:46271entry\":\"2026-05-25T23:58:43.556206129Z\",\"192.168.50.230:36573entry\":\"2026-12-14T10:51:55.831929099Z\",\"192.168.71.127:43097entry\":\"2026-05-30T04:14:57.296886492Z\",\"192.168.5.3:33881entry\":\"2026-08-24T15:48:59.233927127Z\",\"192.168.50.230:33831entry\":\"2026-10-03T09:50:59.476084172Z\",\"192.168.5.3:46611entry\":\"2026-08-31T15:02:41.336913515Z\",\"192.168.50.230:38201entry\":\"2026-07-15T06:57:10.814163831Z\",\"192.168.5.4:44167entry\":\"2026-10-25T02:46:59.488933933Z\",\"192.168.71.127:40417entry\":\"2026-06-03T12:04:09.974537016Z\",\"192.168.71.90:46185entry\":\"2026-08-31T14:32:40.752340561Z\",\"192.168.71.127:37989entry\":\"2026-06-28T10:46:41.563217947Z\",\"192.168.5.3:40881entry\":\"2026-09-03T02:45:41.595686909Z\",\"192.168.50.214:37263entry\":\"2026-06-29T07:15:02.081164545Z\",\"192.168.50.214:40255entry\":\"2026-06-30T11:58:10.378824521Z\",\"192.168.5.3:34521entry\":\"2026-09-02T13:15:19.827677320Z\"}",
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "RunOnceActivity.git.unshallow": "true",
-    "ace.nodejs.version": "18.20.1",
-    "auto_debug_bundleName": "000000215678750B28AB9C6C9665ABC4044B1D434D2DEBA84E0AF029850B77477373E0E3558E345B3A35B00040647CBF91",
-    "auto_debug_cert_list": "00000023442A2CDCD9C74737F99EE58EA04768E19D1E2E0B32B80B9D12DD5A4CA4A6818E2A2D6564CE68CDD32553578C810792",
-    "auto_debug_device_list": "00000073C3AABBA5AD9863CD4D2BE5EF8BEB0AD2B5E98E63E61E4119754944FCD11B731F05BAB0688AF1558CC7040ACB927A31AEA4F7AA1EE30507F41F4CED636CBEBC162DA3AA6C47C73C926E3DE732EC81BD4DF9FCA838E2E65795A04719B2118F75E0AACAE015740B6D9A4BBE2E62750ADBE37E5C98D61A0ACAD3C0022B724DBED6",
-    "auto_debug_package_name": "000000216B6D655EFC7DF4E0F47E4AEC86AC471CBB7FC624E2D1FC0ED3164BF9DF82319AFC3450161D70DA49F2409E2C53",
-    "auto_debug_team_id": "000000221B70FED4424DA6C727A0A991A0FCFED96F3651054EDD75ED8A3C0ED58C448713E2E7DEC8219B062769F249BC54C8",
+    "accountKit.manual.Warn": "false",
+    "ace.nodejs.version": "24.14.1",
+    "auto_debug_bundleName": "000000214BAD558E7AA6F8A4B293C6F4965D640DAD02AF627F8A53230B8C2A148DAFCA5A069007B44935AECFDCBAAC3533",
+    "auto_debug_cert_list": "00000023EE576A615E67E609A5BC381A3987F481CF0B774110DF66AB69457C0D863430332A0262DAC6FD23A5EB95C68005B999",
+    "auto_debug_device_list": "0000005FE6304B1167E0663985E012C7A2127B4599D74D5AEA2A57FF8A8522652412DA57574D748718BCA4ACB8754E82CE963BAED1A7E14D8A4FBB691A290F7143C1F65A20965ADE277EFA6B4CF2482E7ED1D58E8C5D577F4D1420B13B1C3EE44C9177B1B563D918802E021975EA9D",
+    "auto_debug_package_name": "00000021F594E8694B89F1893CC35D2B64D94C0DE0EB8498F897176CB105DA79EB4B190A39AFB8423582581F1E0300C579",
+    "auto_debug_team_id": "00000022A9D55E537D04CD5E17DDB192A5ABF4408662A575583CA08DB41761B3570B75A64DC3380C951DCD3CD2E4F894C776",
     "git-widget-placeholder": "main",
     "last_csr_path": "/Users/zhaojing/Downloads/callflyer_Harmony/callflyerDebug.csr",
     "last_keystore_path": "/Users/zhaojing/Downloads/callflyer_Harmony/callflyerDebug.p12",
     "last_opened_file_path": "/Users/zhaojing/Downloads/callflyer_Harmony",
-    "projectSizeLastTraceTimestamp-aca87fc6556eb6ad0a70881b49469c3730cd6471bf33d3c27abb3c426339": "1787640764014",
+    "projectSizeLastTraceTimestamp-aca87fc6556eb6ad0a70881b49469c3730cd6471bf33d3c27abb3c426339": "1797245604535",
     "resolution": "1080*2340",
     "settings.editor.selected.configurable": "com.huawei.deveco.sdkmanager.ohos.idea.ui.OhSdkConfigProvider",
     "shape": "phone"
@@ -161,7 +176,7 @@
       </method>
     </configuration>
     <configuration name="callflyer_Harmony [assembleApp]" type="HvigorRunConfiguration" factoryName="HvigorRunConfiguration" temporary="true">
-      <option name="applicationParameters" value="--mode project -p product=release -p buildVersion=1 -p buildMode=release assembleApp --analyze=normal --parallel --incremental" />
+      <option name="applicationParameters" value="--mode project -p product=release -p buildMode=release assembleApp --analyze=normal --parallel --incremental" />
       <option name="nodeInterpreter" value="$APPLICATION_HOME_DIR$/tools/node/bin" />
       <option name="scriptFile" value="$APPLICATION_HOME_DIR$/tools/hvigor/bin/hvigorw.js" />
       <option name="workingDir" value="$PROJECT_DIR$" />
@@ -182,7 +197,7 @@
       <method v="2" />
     </configuration>
     <configuration name="callflyer_Harmony [clean,assembleHap]" type="HvigorRunConfiguration" factoryName="HvigorRunConfiguration" temporary="true">
-      <option name="applicationParameters" value="clean --mode module -p product=default -p buildMode=debug assembleHap --analyze=normal --parallel --incremental" />
+      <option name="applicationParameters" value="clean --mode module -p product=release -p buildMode=release assembleHap --analyze=normal --parallel --incremental" />
       <option name="nodeInterpreter" value="$APPLICATION_HOME_DIR$/tools/node/bin" />
       <option name="scriptFile" value="$APPLICATION_HOME_DIR$/tools/hvigor/bin/hvigorw.js" />
       <option name="workingDir" value="$PROJECT_DIR$" />
@@ -267,30 +282,40 @@
     <recent_temporary>
       <list>
         <item itemvalue="Hvigor.callflyer_Harmony [assembleApp]" />
-        <item itemvalue="Hvigor.callflyer_Harmony [assembleHap]" />
+        <item itemvalue="Hvigor.callflyer_Harmony [assembleApp]" />
+        <item itemvalue="Hvigor.callflyer_Harmony [assembleApp]" />
         <item itemvalue="Hvigor.callflyer_Harmony [clean]" />
-        <item itemvalue="Hvigor.callflyer_Harmony [clean,assembleHap]" />
-        <item itemvalue="Hvigor.callflyer_Harmony [assembleHap]" />
+        <item itemvalue="Hvigor.callflyer_Harmony [clean]" />
       </list>
     </recent_temporary>
   </component>
   <component name="SpellCheckerSettings" RuntimeDictionaries="0" Folders="0" CustomDictionaries="0" DefaultDictionary="application-level" UseSingleDictionary="true" transferred="true" />
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="3d039074-0630-4db2-9bde-dfccfe62564d" name="Changes" comment="" />
+      <created>1792896261709</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1792896261709</updated>
+    </task>
+    <servers />
+  </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
       <breakpoints>
         <line-breakpoint enabled="true" type="JavaScript">
           <url>file://$PROJECT_DIR$/entry/src/main/ets/pages/Index.ets</url>
-          <line>2006</line>
+          <line>2093</line>
           <option name="timeStamp" value="1" />
         </line-breakpoint>
         <line-breakpoint enabled="true" type="JavaScript">
           <url>file://$PROJECT_DIR$/entry/src/main/ets/pages/Index.ets</url>
-          <line>1372</line>
+          <line>1416</line>
           <option name="timeStamp" value="2" />
         </line-breakpoint>
         <line-breakpoint enabled="true" type="JavaScript">
           <url>file://$PROJECT_DIR$/entry/src/main/ets/components/PilotCard.ets</url>
-          <line>595</line>
+          <line>723</line>
           <option name="timeStamp" value="3" />
         </line-breakpoint>
         <line-breakpoint enabled="true" type="JavaScript">
@@ -310,7 +335,7 @@
         </line-breakpoint>
         <line-breakpoint enabled="true" type="JavaScript">
           <url>file://$PROJECT_DIR$/entry/src/main/ets/pages/Index.ets</url>
-          <line>2517</line>
+          <line>2668</line>
           <option name="timeStamp" value="8" />
         </line-breakpoint>
         <line-breakpoint enabled="true" type="JavaScript">
@@ -325,32 +350,32 @@
         </line-breakpoint>
         <line-breakpoint enabled="true" type="JavaScript">
           <url>file://$PROJECT_DIR$/entry/src/main/ets/pages/Index.ets</url>
-          <line>2838</line>
+          <line>2987</line>
           <option name="timeStamp" value="12" />
         </line-breakpoint>
         <line-breakpoint enabled="true" type="JavaScript">
           <url>file://$PROJECT_DIR$/entry/src/main/ets/components/PilotCard.ets</url>
-          <line>742</line>
+          <line>858</line>
           <option name="timeStamp" value="14" />
         </line-breakpoint>
         <line-breakpoint enabled="true" type="JavaScript">
           <url>file://$PROJECT_DIR$/entry/src/main/ets/components/PilotCard.ets</url>
-          <line>751</line>
+          <line>867</line>
           <option name="timeStamp" value="15" />
         </line-breakpoint>
         <line-breakpoint enabled="true" type="JavaScript">
           <url>file://$PROJECT_DIR$/entry/src/main/ets/components/PilotCard.ets</url>
-          <line>741</line>
+          <line>857</line>
           <option name="timeStamp" value="16" />
         </line-breakpoint>
         <line-breakpoint enabled="true" type="JavaScript">
           <url>file://$PROJECT_DIR$/entry/src/main/ets/components/PilotCard.ets</url>
-          <line>840</line>
+          <line>960</line>
           <option name="timeStamp" value="18" />
         </line-breakpoint>
         <line-breakpoint enabled="true" type="JavaScript">
           <url>file://$PROJECT_DIR$/entry/src/main/ets/components/PilotCard.ets</url>
-          <line>890</line>
+          <line>1007</line>
           <option name="timeStamp" value="19" />
         </line-breakpoint>
         <line-breakpoint enabled="true" type="JavaScript">

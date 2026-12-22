@@ -1,16 +1,17 @@
 {
 	"CommonInfo":{
-		"project.ide.version":"6.1.1.300",
-		"current.select.product":"default",
-		"current.select.buildMode":"debug",
+		"project.ide.version":"26.0.0.851",
+		"current.select.product":"release",
+		"current.select.buildMode":"release",
 		"crossplatform.projectType":""
 	},
 	"BuildOptions":{
-		"SELECT_BUILD_PRODUCT":"default",
+		"SELECT_BUILD_PRODUCT":"release",
 		"BUNDLE_NAME":"com.callflyer.app",
 		"BUILD_PATH":{
-			"OUTPUT_PATH":"/Users/zhaojing/Downloads/callflyer_Harmony/build/outputs/default"
+			"OUTPUT_PATH":"/Users/zhaojing/Downloads/callflyer_Harmony/build/outputs/release"
 		},
-		"SELECT_BUILD_MODE":"debug"
-	}
+		"SELECT_BUILD_MODE":"release"
+	},
+	"CertConfig":{}
 }
