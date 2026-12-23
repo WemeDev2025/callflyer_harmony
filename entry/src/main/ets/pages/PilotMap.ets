@@ -9,10 +9,9 @@ import router from '@ohos.router';
 import window from '@ohos.window';
 import { ConfigurationConstant } from '@kit.AbilityKit';
 import { uiMaterial } from '@kit.ArkUI';
-import call from '@ohos.telephony.call';
-import pasteboard from '@ohos.pasteboard';
 import promptAction from '@ohos.promptAction';
-import { fetchNearbyPilots, fetchPilotContact, PilotContact, PilotItem } from '../service/ApiService';
+import { fetchNearbyPilots, PilotItem } from '../service/ApiService';
+import { PilotInfoSheet } from '../components/PilotInfoSheet';
 import LocationService from '../service/LocationService';
 
 const DEFAULT_LAT: number = 31.2304;
@@ -45,10 +44,6 @@ struct PilotMap {
   @State selected: PilotItem | null = null;
   // 半模态卡片显隐
   @State sheetShow: boolean = false;
-  // 卡片的联系方式（列表接口不带，点开卡片时按 openid 单独拉）
-  @State contactPhone: string = '';
-  @State contactWechat: string = '';
-  @State contactLoading: boolean = false;
   @State loading: boolean = true;
   @State statusText: string = '正在定位…';
   // 首屏定位遮罩：定位回来再创建地图，避免先闪一下默认城市再漂移
@@ -581,10 +576,7 @@ struct PilotMap {
     if (pilot) {
       this.selected = pilot;
       this.sheetShow = true;
-      this.contactPhone = pilot.phone;
-      this.contactWechat = pilot.wechatId;
       console.info(`【飞手地图】点击头像弹出卡片：${pilot.nickname}`);
-      this.prefetchContact(pilot);
     } else {
       console.info('【飞手地图】点击点位未匹配到飞手');
     }
@@ -712,210 +704,10 @@ struct PilotMap {
     });
   }
 
-  // 列表接口不带联系方式，需要按 openid 单独拉一次（对齐小程序的 /api/profiles/:id/contact）
-  private async resolveContact(pilot: PilotItem): Promise<PilotContact> {
-    let phone = pilot.phone;
-    let wechatId = pilot.wechatId;
-    if ((phone === '' || wechatId === '') && pilot.openid !== '') {
-      try {
-        const token = AppStorage.get<string>('authToken') ?? '';
-        const contact = await fetchPilotContact(pilot.openid, token);
-        if (phone === '') {
-          phone = contact.phone;
-        }
-        if (wechatId === '') {
-          wechatId = contact.wechatId;
-        }
-      } catch (e) {
-        console.info('【飞手地图】联系方式接口失败:', JSON.stringify(e));
-      }
-    }
-    const result: PilotContact = { phone: phone, wechatId: wechatId };
-    return result;
-  }
-
-  // 卡片弹出后立刻按 openid 拉联系方式，避免用户点了按钮才等接口
-  private async prefetchContact(pilot: PilotItem): Promise<void> {
-    this.contactLoading = true;
-    const openid = pilot.openid;
-    const contact = await this.resolveContact(pilot);
-    if (this.selected == null || this.selected.openid !== openid) {
-      return;
-    }
-    this.contactPhone = contact.phone;
-    this.contactWechat = contact.wechatId;
-    this.contactLoading = false;
-    console.info(`【飞手地图】联系方式 phone=${contact.phone ? '有' : '无'} wechat=${contact.wechatId ? '有' : '无'}`);
-  }
-
-  private async copyWechat(): Promise<void> {
-    console.info('【飞手地图】点击微信按钮');
-    const pilot = this.selected;
-    if (!pilot) {
-      return;
-    }
-    if (this.contactWechat === '' && this.contactLoading) {
-      promptAction.showToast({ message: '正在获取联系方式…' });
-      return;
-    }
-    let wechat = this.contactWechat;
-    if (wechat === '') {
-      const contact = await this.resolveContact(pilot);
-      wechat = contact.wechatId;
-      this.contactWechat = wechat;
-    }
-    if (wechat === '') {
-      promptAction.showToast({ message: '暂无微信号' });
-      return;
-    }
-    const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, wechat);
-    pasteboard.getSystemPasteboard().setData(data).then(() => {
-      promptAction.showToast({ message: '微信号已复制' });
-    });
-    console.info(`【飞手地图】复制微信号：${pilot.nickname}`);
-  }
-
-  private async dialPhone(): Promise<void> {
-    console.info('【飞手地图】点击电话按钮');
-    const pilot = this.selected;
-    if (!pilot) {
-      return;
-    }
-    if (this.contactPhone === '' && this.contactLoading) {
-      promptAction.showToast({ message: '正在获取联系方式…' });
-      return;
-    }
-    let phone = this.contactPhone;
-    if (phone === '') {
-      const contact = await this.resolveContact(pilot);
-      phone = contact.phone;
-      this.contactPhone = phone;
-    }
-    if (phone === '') {
-      promptAction.showToast({ message: '暂无电话' });
-      return;
-    }
-    try {
-      call.makeCall(phone, (err: BusinessError) => {
-        if (err) {
-          promptAction.showToast({ message: '拨号失败' });
-        }
-      });
-    } catch (e) {
-      promptAction.showToast({ message: '拨号失败' });
-    }
-  }
-
-  @Builder
-  InfoRow(label: string, value: string) {
-    Row() {
-      Text(label)
-        .fontSize(14)
-        .fontColor($r('app.color.text_sheet_meta'))
-        .width(72)
-      Text(value === '' ? '--' : value)
-        .fontSize(14)
-        .fontColor($r('app.color.text_title'))
-        .layoutWeight(1)
-        .maxLines(2)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-    }
-    .width('100%')
-    .alignItems(VerticalAlign.Top)
-    .margin({ top: 14 })
-  }
-
   @Builder
   PilotSheet() {
-    Column() {
-      if (this.selected != null) {
-        // 头部：头像 + 昵称 + 城市/距离
-        Row() {
-          Image(this.selected.avatar)
-            .width(52)
-            .height(52)
-            .borderRadius(26)
-            .objectFit(ImageFit.Cover)
-          Column() {
-            Text(this.selected.nickname)
-              .fontSize(16)
-              .fontWeight(600)
-              .fontColor($r('app.color.text_title'))
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .width('100%')
-
-            Row() {
-              Text(this.selected.city)
-                .fontSize(12)
-                .fontColor($r('app.color.text_sheet_meta'))
-              if (this.selected.distanceText) {
-                Text('·')
-                  .fontSize(12)
-                  .fontColor($r('app.color.text_sheet_meta'))
-                  .margin({ left: 4, right: 4 })
-                Text(this.selected.distanceText)
-                  .fontSize(12)
-                  .fontColor($r('app.color.text_sheet_meta'))
-              }
-              Text('·')
-                .fontSize(12)
-                .fontColor($r('app.color.text_sheet_meta'))
-                .margin({ left: 4, right: 4 })
-              Text('最近活跃 ' + this.selected.recentActiveText)
-                .fontSize(12)
-                .fontColor($r('app.color.text_sheet_meta'))
-            }
-            .width('100%')
-            .margin({ top: 4 })
-          }
-          .alignItems(HorizontalAlign.Start)
-          .justifyContent(FlexAlign.Center)
-          .height(52)
-          .layoutWeight(1)
-          .margin({ left: 12 })
-
-        }
-        .width('100%')
-        .alignItems(VerticalAlign.Center)
-        .margin({ top: 8 })
-
-        this.InfoRow('认证状态', this.selected.licenseStatus)
-        this.InfoRow('主营业务', this.selected.businessScopeText)
-        this.InfoRow('常用机型', this.selected.droneModel === '--' ? '' : this.selected.droneModel)
-
-        Row() {
-          Row() {
-            Text('微信')
-              .fontSize(14)
-              .fontColor($r('app.color.text_primary'))
-          }
-          .layoutWeight(1)
-          .height(42)
-          .justifyContent(FlexAlign.Center)
-          .backgroundColor($r('app.color.tag_bg'))
-          .borderRadius(12)
-          .onClick(() => this.copyWechat())
-
-          Row() {
-            Text('电话')
-              .fontSize(14)
-              .fontColor($r('app.color.text_primary'))
-          }
-          .layoutWeight(1)
-          .height(42)
-          .justifyContent(FlexAlign.Center)
-          .backgroundColor($r('app.color.tag_bg'))
-          .borderRadius(12)
-          .margin({ left: 10 })
-          .onClick(() => this.dialPhone())
-        }
-        .width('100%')
-        .margin({ top: 24 })
-      }
-    }
-    .width('100%')
-    .padding({ left: 16, right: 16, top: 0, bottom: 24 })
+    // 卡片内容与首页激励卡共用同一组件
+    PilotInfoSheet({ pilot: this.selected })
   }
 
   build() {

@@ -6,6 +6,7 @@ import window from '@ohos.window';
 import { matrix4, curves } from '@kit.ArkUI';
 import { likeProfile, unlikeProfile } from '../service/ApiService';
 import AuthService from '../service/AuthService';
+import { LikeStore } from '../service/LikeStore';
 import ConfigurationConstant from '@ohos.app.ability.ConfigurationConstant';
 
 const DEFAULT_AVATAR = 'https://wetofly.com/data/image/avatar_placeholder.webp';
@@ -730,8 +731,8 @@ export struct PilotCard {
   onWechatClick?: (openid: string) => void;
   // 电话点击回调
   onCallClick?: (openid: string) => void;
-  // 点赞状态变化回调
-  onLikeChanged?: (likeCount: number, likedByMe: boolean) => void;
+  // 点赞状态变化回调（prevLikedByMe 为本次操作前的状态，便于页面判断是赞还是取消赞）
+  onLikeChanged?: (likeCount: number, likedByMe: boolean, prevLikedByMe?: boolean) => void;
   // 在「我赞过」标签下点击取消时直接移除的回调
   onUnlikeInLikedTab?: () => void;
 
@@ -833,7 +834,9 @@ export struct PilotCard {
       }
       this.user.likeCount = this.internalLikeCount;
       this.user.likedByMe = res.liked_by_me;
-      this.onLikeChanged?.(res.like_count, res.liked_by_me);
+      // 记录到跨页存档，列表页 onPageShow 时同步，避免返回上页还是旧状态
+      LikeStore.record(this.user.openid, this.internalLikeCount, res.liked_by_me);
+      this.onLikeChanged?.(res.like_count, res.liked_by_me, prevLiked);
     } catch (err) {
       this.internalLikedByMe = prevLiked;
       this.internalLikeCount = prevCount;

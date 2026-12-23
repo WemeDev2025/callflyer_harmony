@@ -1,5 +1,7 @@
 import router from '@ohos.router';
 import { BannerItem, PilotItem, OrderItem, PilotContact, fetchBanners, fetchNearbyPilots, fetchPublicOrders, fetchPilotContact, reportVisit, registerPushToken, fetchStandby, StandbyItem, fetchConfig, claimRewardSlot, RewardSlotClaimResult, joinStandby, leaveStandby, fetchRewardSlotStatus, CarouselItem, fetchProfile, ConfigResult, reportStandbyView } from '../service/ApiService';
+import { LikeStore, LikeState } from '../service/LikeStore';
+import { PilotInfoSheet } from '../components/PilotInfoSheet';
 import display from '@ohos.display';
 import AuthService, { HuaweiUserInfo } from '../service/AuthService';
 import LocationService from '../service/LocationService';
@@ -387,6 +389,9 @@ struct Index {
   @State showCopySuccess: boolean = false;
   standbyDialogController: CustomDialogController | null = null;
   rewardSlotDialogController: CustomDialogController | null = null;
+  // 激励卡点开的飞手信息半模态（与飞手地图共用同一张卡片）
+  @State pilotSheetShow: boolean = false;
+  @State pilotSheetUser: PilotItem | null = null;
   // 任务备注图片预览：复用飞手卡片的 ImagePreviewDialog（同一套蒙层/时序动画）
   orderImageDialogController: CustomDialogController | null = null;
   @State screenWidth: number = 360;
@@ -502,6 +507,44 @@ struct Index {
     this.checkLocationPermissionState();
     this.ensureLocationForMiniMap();
     this.scheduleMiniMap(600);
+    // 从职业飞手库返回：同步那边的点赞/取消赞结果，避免首页还显示旧点赞态
+    this.applyPendingLikeChanges();
+  }
+
+  // 应用 PilotCard 写进 LikeStore 的点赞变更（服务端列表要下次拉取才更新）
+  private applyPendingLikeChanges(): void {
+    if (!LikeStore.hasPending()) {
+      return;
+    }
+    const changed: Map<string, LikeState> = LikeStore.takeAll();
+    let hit = false;
+    const nextPilots: PilotItem[] = [];
+    for (let i = 0; i < this.pilots.length; i++) {
+      const pilot = this.pilots[i];
+      const state = changed.get(pilot.openid);
+      if (state !== undefined) {
+        pilot.likeCount = state.likeCount;
+        pilot.likedByMe = state.likedByMe;
+        hit = true;
+      }
+      nextPilots.push(pilot);
+    }
+    // 奖励位名片也可能就是同一个飞手
+    const slotUser = this.rewardSlotUser;
+    if (slotUser !== null) {
+      const slotState = changed.get(slotUser.openid);
+      if (slotState !== undefined) {
+        slotUser.likeCount = slotState.likeCount;
+        slotUser.likedByMe = slotState.likedByMe;
+        this.rewardSlotUser = slotUser;
+        hit = true;
+      }
+    }
+    if (hit) {
+      // 换数组引用，让 ForEach 重新走一遍，PilotCard 从新 user 里取点赞态
+      this.pilots = nextPilots;
+      console.info('【点赞同步】首页已应用点赞变更:', changed.size);
+    }
   }
 
   // 手机号脱敏
@@ -1416,121 +1459,14 @@ struct Index {
     const profileComplete = this.isProfileComplete();
     console.info('【奖励位点击】isProfileComplete: ' + profileComplete);
     if (this.rewardSlotUser) {
-      const user: PilotCardData = {
-        openid: this.rewardSlotUser.openid,
-        nickname: this.rewardSlotUser.nickname,
-        avatar: this.rewardSlotUser.avatar,
-        city: this.rewardSlotUser.city,
-        userRole: '',
-        roleLabel: '',
-        licenseType: this.rewardSlotUser.licenseType,
-        licenseStatus: this.rewardSlotUser.licenseStatus,
-        pilotCode: this.rewardSlotUser.pilotCode,
-        company: this.rewardSlotUser.company,
-        position: this.rewardSlotUser.position,
-        droneModel: this.rewardSlotUser.droneModel,
-        businessScopeText: this.rewardSlotUser.businessScopeText,
-        recentActiveText: this.rewardSlotUser.recentActiveText,
-        likeCount: this.rewardSlotUser.likeCount,
-        likedByMe: false,
-        phone: this.rewardSlotUser.phone,
-        wechatId: this.rewardSlotUser.wechatId,
-        douyinId: this.rewardSlotUser.douyinId,
-        distanceText: this.rewardSlotUser.distanceText,
-        isNew: false,
-        workMu: this.rewardSlotUser.workMu ?? null,
-        workKg: this.rewardSlotUser.workKg ?? null,
-        droneImages: this.rewardSlotUser.droneImages || [],
-        channelsId: this.rewardSlotUser.channelsId || '',
-        institutionId: this.rewardSlotUser.institutionId || '',
-        licenseUrl: this.rewardSlotUser.licenseUrl || '',
-      };
       // 静默上报查看次数
       const ownerOpenid = this.rewardSlotUser.openid;
       if (ownerOpenid) {
         reportStandbyView(ownerOpenid).catch(() => {});
       }
-      this.rewardSlotDialogController = new CustomDialogController({
-        builder: StandbyPilotCardDialog({
-          user: user,
-          onWechatClick: async () => {
-            // 校验个人资料完整性，先刷新获取最新数据
-            await AuthService.refreshCurrentUser();
-            const currentUser = AuthService.getCurrentUser();
-            if (!currentUser) {
-              promptAction.showToast({ message: '请先登录' });
-              return;
-            }
-            const missing: string[] = [];
-            if (!currentUser.avatar) missing.push('头像');
-            if (!currentUser.displayName) missing.push('昵称');
-            if (!currentUser.phone) missing.push('电话');
-            if (missing.length > 0) {
-              const dialogRes = await promptAction.showDialog({
-                title: '无法复制',
-                message: '请先完善个人资料（' + missing.join('、') + '）',
-                buttons: [
-                  { text: '取消', color: '#999999' },
-                  { text: '去完善', color: '#07C160' }
-                ]
-              });
-              if (dialogRes.index === 1) {
-                router.push({ url: 'pages/Profile' });
-              }
-              return;
-            }
-            if (user.wechatId) {
-              promptAction.showToast({ message: '微信号: ' + user.wechatId });
-            } else {
-              promptAction.showToast({ message: '暂无微信号' });
-            }
-          },
-          onCallClick: async () => {
-            // 校验个人资料完整性，先刷新获取最新数据
-            await AuthService.refreshCurrentUser();
-            const currentUser = AuthService.getCurrentUser();
-            if (!currentUser) {
-              promptAction.showToast({ message: '请先登录' });
-              return;
-            }
-            const missing: string[] = [];
-            if (!currentUser.avatar) missing.push('头像');
-            if (!currentUser.displayName) missing.push('昵称');
-            if (!currentUser.phone) missing.push('电话');
-            if (missing.length > 0) {
-              const dialogRes = await promptAction.showDialog({
-                title: '无法拨打电话',
-                message: '请先完善个人资料（' + missing.join('、') + '）',
-                buttons: [
-                  { text: '取消', color: '#999999' },
-                  { text: '去完善', color: '#07C160' }
-                ]
-              });
-              if (dialogRes.index === 1) {
-                router.push({ url: 'pages/Profile' });
-              }
-              return;
-            }
-            if (user.phone) {
-              call.makeCall(user.phone, (err) => {
-                if (err) {
-                  promptAction.showToast({ message: '拨打电话失败' });
-                }
-              });
-            }
-          },
-          onLikeChanged: (likeCount: number, likedByMe: boolean) => {
-            if (this.rewardSlotUser) {
-              this.rewardSlotUser.likeCount = likeCount;
-              this.rewardSlotUser.likedByMe = likedByMe;
-            }
-          }
-        }),
-        customStyle: true,
-        maskColor: 'rgba(0, 0, 0, 0.7)',
-        alignment: DialogAlignment.Center,
-      });
-      this.rewardSlotDialogController.open();
+      // 有飞手数据：从底部弹半模态飞手卡（与飞手地图共用同一张卡片）
+      this.pilotSheetUser = this.rewardSlotUser;
+      this.pilotSheetShow = true;
       return;
     }
 
@@ -3618,17 +3554,6 @@ struct Index {
                           .shadow({ radius: 6, color: 'rgba(0,0,0,0.22)', offsetX: 0, offsetY: 2 })
                           .hitTestBehavior(HitTestMode.None)
                       }, (point: MiniMapPoint, index: number) => point.avatar + '_' + index.toString())
-                      // 底部渐变，保证文案可读
-                      Column()
-                        .width('100%')
-                        .height(130)
-                        .linearGradient({
-                          direction: GradientDirection.Bottom,
-                          colors: [['rgba(0,0,0,0)', 0], ['rgba(0,0,0,0.55)', 1]]
-                        })
-                        .onClick(() => {
-                          this.openPilotMap();
-                        })
                       // 整卡点击层（放在最上层，保证地图主体区域也能点）
                       Column()
                         .width('100%')
@@ -3663,15 +3588,57 @@ struct Index {
                         .zIndex(12)
                         .hitTestBehavior(HitTestMode.Block)
                       }
-                      Column() {
-                        Text('飞手地图')
-                          .fontSize(20)
-                          .fontWeight(700)
-                          .fontColor('#FFFFFF')
-                        Text('附近 ' + this.pilots.length + ' 位飞手 · 点击查看')
-                          .fontSize(12)
-                          .fontColor('rgba(255,255,255,0.85)')
-                          .margin({ top: 4 })
+                      // 底部 banner 条（复刻小程序 nearby-pilot-map-banner：渐变底 + 呼叫飞手 Hi Pilot）
+                      Stack({ alignContent: Alignment.BottomStart }) {
+                        if (this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK) {
+                          Column()
+                            .width('100%')
+                            .height(72)
+                            .linearGradient({
+                              direction: GradientDirection.Bottom,
+                              colors: [['rgba(20,20,20,0)', 0], ['rgba(20,20,20,0.2)', 0.3], ['rgba(20,20,20,0.42)', 0.65], ['rgba(20,20,20,0.58)', 1]]
+                            })
+                            .onClick(() => {
+                              this.openPilotMap();
+                            })
+                        } else {
+                          Column()
+                            .width('100%')
+                            .height(72)
+                            .linearGradient({
+                              direction: GradientDirection.Bottom,
+                              colors: [['rgba(245,245,240,0)', 0], ['rgba(245,245,240,0.16)', 0.3], ['rgba(245,245,240,0.34)', 0.65], ['rgba(245,245,240,0.46)', 1]]
+                            })
+                            .onClick(() => {
+                              this.openPilotMap();
+                            })
+                        }
+                        Row() {
+                          Image($r('app.media.icon_hello_banner'))
+                            .width(22)
+                            .height(22)
+                            .objectFit(ImageFit.Contain)
+                            .margin({ right: 6 })
+                          Text('呼叫飞手 Hi Pilot')
+                            .fontSize(14)
+                            .fontWeight(500)
+                            .fontColor(this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ? '#FFFFFF' : '#1A1A1A')
+                            .textShadow({
+                              radius: 8,
+                              color: this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ?
+                                'rgba(0,0,0,0)' : 'rgba(255,255,255,0.85)',
+                              offsetX: 0,
+                              offsetY: 1
+                            })
+                        }
+                        .height(22)
+                        .padding({ left: 12, right: 12 })
+                        .margin({ bottom: 10 })
+                        .alignItems(VerticalAlign.Center)
+                        .onClick(() => {
+                          console.info('【mini地图】点击 banner');
+                          this.openPilotMap();
+                        })
                         if (this.miniNeedLocation) {
                           Row() {
                             if (this.miniLocating) {
@@ -3686,10 +3653,11 @@ struct Index {
                               .fontWeight(600)
                               .fontColor('#1F2A44')
                           }
-                          .padding({ left: 12, right: 14, top: 6, bottom: 6 })
+                          .padding({ left: 12, right: 14, top: 5, bottom: 5 })
                           .backgroundColor('rgba(255,255,255,0.94)')
                           .borderRadius(15)
-                          .margin({ top: 10 })
+                          .align(Alignment.BottomEnd)
+                          .margin({ right: 12, bottom: 8 })
                           .focusOnTouch(false)
                           .onClick(() => {
                             console.info('【mini地图】点击开启定位');
@@ -3697,12 +3665,9 @@ struct Index {
                           })
                         }
                       }
-                      .alignItems(HorizontalAlign.Start)
-                      .margin({ left: 18, bottom: 16 })
+                      .width('100%')
+                      .height(72)
                       .zIndex(11)
-                      .onClick(() => {
-                        this.openPilotMap();
-                      })
                     }
                     .width('100%')
                     .height('100%')
@@ -3994,6 +3959,21 @@ struct Index {
     .width('100%')
     .height('100%')
     .offset({ y: this.previewPageShiftVp })
+    // 激励卡里的飞手信息：系统半模态 + 沉浸光感，卡片内容与飞手地图共用 PilotInfoSheet
+    .bindSheet($$this.pilotSheetShow, this.PilotSheetBuilder(), {
+      height: SheetSize.FIT_CONTENT,
+      preferType: SheetType.BOTTOM,
+      title: { title: '飞手信息' },
+      showClose: true,
+      dragBar: false,
+      backgroundColor: Color.Transparent,
+      systemMaterial: new uiMaterial.ImmersiveMaterial(),
+      maskColor: '#26000000',
+      onDisappear: () => {
+        this.pilotSheetShow = false;
+        this.pilotSheetUser = null;
+      }
+    })
   }
 
   @Builder
@@ -4726,5 +4706,10 @@ struct Index {
       })
     }
 
+  }
+
+  @Builder
+  PilotSheetBuilder() {
+    PilotInfoSheet({ pilot: this.pilotSheetUser })
   }
 }

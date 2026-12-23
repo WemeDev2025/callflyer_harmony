@@ -197,6 +197,40 @@ struct CertifiedUsers {
     }
   }
 
+  // 更新「我赞过」标签上的角标数字（点赞/取消赞后即时同步，不必等下次进页面）
+  private setLikedTabCount(next: number): void {
+    const value = Math.max(0, next);
+    let changed = false;
+    const updated: RoleOption[] = [];
+    for (let i = 0; i < this.roleOptions.length; i++) {
+      const option = this.roleOptions[i];
+      if (option.value === 'liked_by_me' && (option.count ?? 0) !== value) {
+        changed = true;
+        updated.push({ label: option.label, value: option.value, count: value } as RoleOption);
+        continue;
+      }
+      updated.push(option);
+    }
+    if (changed) {
+      this.roleOptions = updated;
+      cachedRoleOptions = updated;
+    }
+  }
+
+  private adjustLikedTabCount(delta: number): void {
+    let current = -1;
+    for (let i = 0; i < this.roleOptions.length; i++) {
+      if (this.roleOptions[i].value === 'liked_by_me') {
+        current = this.roleOptions[i].count ?? 0;
+        break;
+      }
+    }
+    if (current < 0) {
+      return;
+    }
+    this.setLikedTabCount(current + delta);
+  }
+
   async loadCertifiedUsers(searchQuery?: string) {
     if (this.isLoading) {
       return;
@@ -235,6 +269,10 @@ struct CertifiedUsers {
       this.count = result.count || 0;
       this.skip = result.items?.length || 0;
       this.hasMore = this.skip < this.count;
+      // 「我赞过」标签下用服务端总数校准角标
+      if (this.currentRole === 'liked_by_me') {
+        this.setLikedTabCount(this.count);
+      }
     } catch (err) {
       console.error('【加载认证用户失败】', JSON.stringify(err));
       promptAction.showToast({ message: '加载失败' });
@@ -783,7 +821,11 @@ struct CertifiedUsers {
           promptAction.showToast({ message: '暂无电话号码' });
         }
       },
-      onLikeChanged: (likeCount: number, likedByMe: boolean) => {
+      onLikeChanged: (likeCount: number, likedByMe: boolean, prevLikedByMe?: boolean) => {
+        // 点赞/取消赞后，「我赞过」角标即时 -1 / +1（服务端标签数要下次进页面才刷新）
+        if (prevLikedByMe !== undefined && prevLikedByMe !== likedByMe) {
+          this.adjustLikedTabCount(likedByMe ? 1 : -1);
+        }
         // 在「我赞过」标签下，取消点赞后自动从列表移除
         if (this.currentRole === 'liked_by_me' && !likedByMe) {
           const index = this.users.findIndex(u => u.openid === user.openid);
