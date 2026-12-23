@@ -111,6 +111,10 @@
     {
       "name": "text_sheet_meta",
       "value": "#C6D2DD"
+    },
+    {
+      "name": "tag_cert_bg",
+      "value": "#07C160"
     }
   ]
 }

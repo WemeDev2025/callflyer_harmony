@@ -388,7 +388,11 @@ struct CertifiedUsers {
     data.droneImages = user.droneImages || [];
     data.channelsId = user.channelsId || '';
     data.institutionId = '';
-    data.licenseUrl = '';
+    data.licenseUrl = user.licenseUrl || '';
+    data.licenseVerified = user.licenseVerified === true;
+    data.licensePublic = user.licensePublic !== false;
+    data.latitude = user.latitude || 0;
+    data.longitude = user.longitude || 0;
     return data;
   }
 

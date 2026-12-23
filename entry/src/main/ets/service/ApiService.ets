@@ -312,6 +312,9 @@ export interface PilotItem {
   longitude: number;
   score: string;
   licenseUrl: string;
+  // 执照查看：已核验 + 飞手允许公开
+  licenseVerified?: boolean;
+  licensePublic?: boolean;
   channelsId: string;
   isNew: boolean;
   licenseStatusClass: string;
@@ -344,6 +347,10 @@ interface RawPilot {
   licenseType?: string;
   license_status?: string;
   licenseStatus?: string;
+  license_verified?: boolean;
+  licenseVerified?: boolean;
+  license_public?: boolean | null;
+  licensePublic?: boolean | null;
   drone_model?: string;
   droneModel?: string;
   business_scope?: string[];
@@ -480,6 +487,8 @@ export async function fetchNearbyPilots(lat?: number, lng?: number, page: number
                   longitude: p.longitude != null ? p.longitude : (longitude != null ? longitude : 0),
                   score: score,
                   licenseUrl: p.license_url || p.licenseUrl || '',
+                  licenseVerified: !!(p.license_verified || p.licenseVerified),
+                  licensePublic: !(p.license_public === false || p.licensePublic === false),
                   channelsId: p.channels_id || p.channelsId || '',
                   isNew: !!(p.isNew || p.is_new),
                   licenseStatusClass: licenseStatusClass,
@@ -1297,6 +1306,10 @@ export interface CertifiedUser {
   licenseType: string;
   licenseStatus: string;
   licenseStatusClass: string;
+  // 执照：已核验且飞手允许公开展示时才给「查看执照」入口
+  licenseUrl: string;
+  licenseVerified: boolean;
+  licensePublic: boolean;
   pilotCode: string;
   company: string;
   position: string;
@@ -1372,6 +1385,12 @@ interface RawCertifiedProfile {
   license_type?: string;
   licenseStatus?: string;
   license_status?: string;
+  licenseUrl?: string;
+  license_url?: string;
+  licenseVerified?: boolean;
+  license_verified?: boolean;
+  licensePublic?: boolean | null;
+  license_public?: boolean | null;
   pilotCode?: string;
   pilot_code?: string;
   company?: string;
@@ -1508,6 +1527,10 @@ export async function fetchCertifiedProfiles(params: CertifiedProfilesParams, to
                   licenseType: licenseType,
                   licenseStatus: licenseStatus,
                   licenseStatusClass: licenseStatus === 'PASS' ? 'status-success' : '',
+                  licenseUrl: getRawStr(p.licenseUrl || p.license_url, ''),
+                  licenseVerified: !!(p.licenseVerified || p.license_verified),
+                  // 接口没给（null）视为公开，只有明确 false 才是飞手关闭了展示
+                  licensePublic: !(p.licensePublic === false || p.license_public === false),
                   pilotCode: getRawStr(p.pilotCode || p.pilot_code, ''),
                   company: getRawStr(p.company, ''),
                   position: getRawStr(p.position, ''),

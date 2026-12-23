@@ -3,6 +3,7 @@ import pasteboard from '@ohos.pasteboard';
 import call from '@ohos.telephony.call';
 import vibrator from '@ohos.vibrator';
 import window from '@ohos.window';
+import router from '@ohos.router';
 import { matrix4, curves } from '@kit.ArkUI';
 import { likeProfile, unlikeProfile } from '../service/ApiService';
 import AuthService from '../service/AuthService';
@@ -55,6 +56,12 @@ export class PilotCardData {
   // 机构认证
   institutionId: string = '';
   licenseUrl: string = '';
+  // 执照是否已核验 / 是否允许公开（飞手在资料里可关闭）
+  licenseVerified?: boolean;
+  licensePublic?: boolean;
+  // 飞手上传的坐标（有值才显示定位入口，点击用飞手地图展示其位置）
+  latitude?: number;
+  longitude?: number;
 }
 
 // ─── 图片预览弹窗参数 ─────────────────────────────────────────────────────────
@@ -786,6 +793,52 @@ export struct PilotCard {
     return t === '已审核' || t === 'cac';
   }
 
+  // 执照可查看：已核验 + 有图片 + 飞手允许公开（接口未给 licensePublic 时按公开处理）
+  private canViewLicense(): boolean {
+    return this.user.licenseVerified === true && this.user.licenseUrl !== '' && this.user.licensePublic !== false;
+  }
+
+  private openLicense(): void {
+    if (!this.canViewLicense()) {
+      return;
+    }
+    console.info('【查看执照】打开预览:', this.user.openid);
+    router.pushUrl({
+      url: 'pages/LicensePreview',
+      params: { url: this.user.licenseUrl, nickname: this.user.nickname }
+    }).catch((e: Error) => {
+      console.error('【查看执照】跳转失败:', JSON.stringify(e));
+    });
+  }
+
+  // 飞手是否上传了坐标
+  private hasLocation(): boolean {
+    const lat = this.user.latitude ?? 0;
+    const lng = this.user.longitude ?? 0;
+    return lat !== 0 && lng !== 0;
+  }
+
+  // 用飞手地图展示该飞手位置（地图页以该坐标为中心，并自动弹出该飞手的卡片）
+  private openPilotOnMap(): void {
+    if (!this.hasLocation()) {
+      promptAction.showToast({ message: '该用户暂无位置信息' });
+      return;
+    }
+    const lat = this.user.latitude ?? 0;
+    const lng = this.user.longitude ?? 0;
+    console.info(`【飞手定位】打开地图: ${this.user.nickname} ${lat},${lng}`);
+    router.pushUrl({
+      url: 'pages/PilotMap',
+      params: {
+        targetLat: `${lat}`,
+        targetLng: `${lng}`,
+        openid: this.user.openid
+      }
+    }).catch((e: Error) => {
+      console.error('【飞手定位】跳转失败:', JSON.stringify(e));
+    });
+  }
+
   async handleLikeClick() {
     // 同步 internal 状态与 user prop
     if (this.internalLikedByMe !== this.user.likedByMe || this.internalLikeCount !== this.user.likeCount) {
@@ -955,7 +1008,7 @@ export struct PilotCard {
       }
 
       // 认证状态
-      if (this.user.licenseType || this.user.licenseStatus) {
+      if (this.user.licenseType || this.user.licenseStatus || this.canViewLicense()) {
         Row() {
           Text('认证状态')
             .fontSize(14)
@@ -966,12 +1019,20 @@ export struct PilotCard {
               Text(this.user.licenseType.toUpperCase())
                 .fontSize(10)
                 .fontColor('#FFFFFF')
-                .backgroundColor(this.user.licenseType.toLowerCase() === 'utc' ? $r('app.color.primary_color') : $r('app.color.accent_green'))
+                .fontWeight(FontWeight.Bold)
+                .backgroundColor(this.user.licenseType.toLowerCase() === 'utc' ? $r('app.color.primary_color') : $r('app.color.tag_cert_bg'))
                 .borderRadius(this.isSquareTag() ? 0 : 2)
                 .padding({ top: 3, bottom: 3, left: 6, right: 6 })
                 .margin({ right: 8 })
             }
-            if (this.user.licenseStatus) {
+            if (this.canViewLicense()) {
+              // 已核验且飞手允许公开：状态文字换成可点的「查看执照」（预览页本地加水印）
+              Text('查看执照')
+                .fontSize(14)
+                .fontColor($r('app.color.text_primary'))
+                .fontWeight(FontWeight.Medium)
+                .onClick(() => this.openLicense())
+            } else if (this.user.licenseStatus) {
               Text(this.user.licenseStatus)
                 .fontSize(14)
                 .fontColor($r('app.color.text_primary'))
@@ -1197,6 +1258,19 @@ export struct PilotCard {
             }
             Blank()
             if (this.showActions) {
+              if (this.hasLocation()) {
+                Column() {
+                  Image($r('app.media.icon_map_pin'))
+                    .width(44)
+                    .height(44)
+                    .onClick(() => {
+                      this.openPilotOnMap();
+                    })
+                }
+                .alignItems(HorizontalAlign.Center)
+                .margin({ left: 12 })
+              }
+
               Column() {
                 Image($r('app.media.iconwechat'))
                   .width(44)

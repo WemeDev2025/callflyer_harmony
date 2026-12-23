@@ -2,8 +2,10 @@ import call from '@ohos.telephony.call';
 import pasteboard from '@ohos.pasteboard';
 import promptAction from '@ohos.promptAction';
 import { BusinessError } from '@kit.BasicServicesKit';
+import { common } from '@kit.AbilityKit';
 import { fetchPilotContact, PilotContact, PilotItem } from '../service/ApiService';
 import AuthService from '../service/AuthService';
+import LocationService from '../service/LocationService';
 
 /**
  * 半模态里的飞手信息卡（飞手地图 / 首页激励卡共用一套）。
@@ -20,6 +22,8 @@ export struct PilotInfoSheet {
   @State contactPhone: string = '';
   @State contactWechat: string = '';
   @State contactLoading: boolean = false;
+  // 我 → 这位飞手的直线距离（列表给的 distanceText 是相对地图中心的，从卡片定位进来时恒为 0）
+  @State selfDistance: string = '';
 
   aboutToAppear(): void {
     const pilot = this.pilot;
@@ -28,7 +32,8 @@ export struct PilotInfoSheet {
     }
     this.contactPhone = pilot.phone;
     this.contactWechat = pilot.wechatId;
-    // 卡片弹出后立刻拉联系方式，避免用户点了按钮才等接口
+    // 卡片弹出后立刻算距离、拉联系方式，避免用户看到时还在跳
+    this.computeSelfDistance(pilot);
     this.prefetchContact(pilot);
   }
 
@@ -52,6 +57,54 @@ export struct PilotInfoSheet {
     }
     const result: PilotContact = { phone: phone, wechatId: wechatId };
     return result;
+  }
+
+  // 用本机定位和飞手坐标算直线距离，替换列表里那个相对地图中心的 distanceText
+  private computeSelfDistance(pilot: PilotItem): void {
+    const lat = pilot.latitude;
+    const lng = pilot.longitude;
+    if (!lat || !lng) {
+      return;
+    }
+    const context = getContext(this) as common.UIAbilityContext;
+    LocationService.getCurrentLocation(context).then((loc) => {
+      if (!loc) {
+        return;
+      }
+      // 卡片可能已经切到别的飞手了，老结果直接丢掉
+      if (this.pilot === null || this.pilot.openid !== pilot.openid) {
+        return;
+      }
+      const meters = this.distanceMeters(loc.latitude, loc.longitude, lat, lng);
+      if (meters < 1000) {
+        this.selfDistance = `${Math.round(meters)}m`;
+      } else if (meters < 100000) {
+        this.selfDistance = `${(meters / 1000).toFixed(1)}km`;
+      } else {
+        this.selfDistance = `${Math.round(meters / 1000)}km`;
+      }
+      console.info(`【飞手信息卡】距我 ${this.selfDistance}`);
+    }).catch(() => {
+    });
+  }
+
+  private distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+    const earthRadius = 6371000;
+    const rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad;
+    const dLng = (lng2 - lng1) * rad;
+    const a = Math.pow(Math.sin(dLat / 2), 2) +
+      Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.pow(Math.sin(dLng / 2), 2);
+    return 2 * earthRadius * Math.asin(Math.sqrt(a));
+  }
+
+  // 展示用距离：优先算出来的真实距离，其次列表值（0m 视为无意义，不展示）
+  private distanceToShow(): string {
+    if (this.selfDistance !== '') {
+      return this.selfDistance;
+    }
+    const listText = this.pilot?.distanceText ?? '';
+    return listText === '0m' ? '' : listText;
   }
 
   private async prefetchContact(pilot: PilotItem): Promise<void> {
@@ -168,12 +221,13 @@ export struct PilotInfoSheet {
               Text(this.pilot.city)
                 .fontSize(12)
                 .fontColor($r('app.color.text_sheet_meta'))
-              if (this.pilot.distanceText) {
+              // 距离：优先"我 → 飞手"的真实距离，拿不到定位时回退列表值
+              if (this.distanceToShow() !== '') {
                 Text('·')
                   .fontSize(12)
                   .fontColor($r('app.color.text_sheet_meta'))
                   .margin({ left: 4, right: 4 })
-                Text(this.pilot.distanceText)
+                Text(this.distanceToShow())
                   .fontSize(12)
                   .fontColor($r('app.color.text_sheet_meta'))
               }

@@ -82,6 +82,11 @@ struct PilotMap {
   private requesting: boolean = false;
   // 最近一次点中点位的时间，用于抑制紧接着的 mapClick 关卡片
   private lastItemTapAt: number = 0;
+  // 从飞手卡片的定位入口进来：以飞手坐标为中心进入，不请求本机定位
+  private targetLat: number = 0;
+  private targetLng: number = 0;
+  // 定位进入后要自动弹出的飞手 openid
+  private pendingOpenid: string = '';
   private mapCallback: AsyncCallback<map.MapComponentController> =
     (err: BusinessError, controller: map.MapComponentController) => {
       this.onMapReady(err, controller);
@@ -91,6 +96,24 @@ struct PilotMap {
     this.sheetShow = false;
     this.selected = null;
     this.applyImmersive();
+    // 职业飞手库/附近飞手卡片上的定位入口会带 targetLat/targetLng 进来
+    const params = router.getParams() as Record<string, string>;
+    if (params) {
+      const tLat = parseFloat(params['targetLat'] || '');
+      const tLng = parseFloat(params['targetLng'] || '');
+      if (!isNaN(tLat) && !isNaN(tLng) && tLat !== 0 && tLng !== 0) {
+        this.targetLat = tLat;
+        this.targetLng = tLng;
+        this.pendingOpenid = params['openid'] || '';
+      }
+    }
+    if (this.targetLat !== 0 && this.targetLng !== 0) {
+      // 只要展示某位飞手的位置：直接落在他的坐标上，不去要本机定位
+      this.locating = false;
+      console.info(`【飞手地图】按飞手坐标进入 ${this.targetLat},${this.targetLng} openid=${this.pendingOpenid}`);
+      this.mountMap(this.targetLat, this.targetLng, false);
+      return;
+    }
     // 首屏用缓存/定位到的坐标初始化地图，拿不到就落在默认城市
     const context = getContext(this) as common.UIAbilityContext;
     this.locating = true;
@@ -338,6 +361,7 @@ struct PilotMap {
       console.info(`【飞手地图】拉取完成 累计=${this.pilots.size}`);
       this.prunePilots();
       await this.renderMarkers();
+      this.maybeOpenPendingPilot();
     } catch (e) {
       console.error('【飞手地图】拉取附近飞手失败:', JSON.stringify(e));
       this.statusText = '飞手数据加载失败';
@@ -346,6 +370,21 @@ struct PilotMap {
       this.loading = false;
       this.requesting = false;
     }
+  }
+
+  // 定位进入时，数据到位后自动弹出这位飞手的卡片
+  private maybeOpenPendingPilot(): void {
+    if (this.pendingOpenid === '') {
+      return;
+    }
+    const pilot = this.pilots.get(this.pendingOpenid);
+    if (!pilot) {
+      return;
+    }
+    this.selected = pilot;
+    this.sheetShow = true;
+    this.pendingOpenid = '';
+    console.info(`【飞手地图】定位进入自动弹卡：${pilot.nickname}`);
   }
 
   // 视口（外扩 10%）内的飞手，最多 MAX_POINTS 个
@@ -583,9 +622,12 @@ struct PilotMap {
   }
 
   // 用定位结果创建地图：把相机初始目标直接写进 mapOptions，首帧就落在当前位置，不做漂移动画
-  private mountMap(lat: number, lng: number): void {
-    this.meLat = lat;
-    this.meLng = lng;
+  private mountMap(lat: number, lng: number, isSelf: boolean = true): void {
+    if (isSelf) {
+      // 本机定位：记下来给"我的位置"点位和重新定位用
+      this.meLat = lat;
+      this.meLng = lng;
+    }
     this.overlayText = '正在加载地图…';
     this.mapOptions = {
       position: {
