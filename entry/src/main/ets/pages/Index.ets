@@ -3886,7 +3886,6 @@ struct Index {
                   .width(34)
                   .height(20)
                   .objectFit(ImageFit.Contain)
-                  .colorFilter(this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ? WHITE_FILL_MATRIX : null)
                   .margin({ right: 12 })
                   .onClick(() => {
                     router.pushUrl({ url: 'pages/PilotMap' });
