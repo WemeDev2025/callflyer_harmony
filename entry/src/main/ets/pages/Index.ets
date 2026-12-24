@@ -883,6 +883,36 @@ struct Index {
     return undefined;
   }
 
+  // 沉浸光感是 API 26（HarmonyOS 7.0+）才有的能力：低版本设备上 uiMaterial 整个模块都不存在，
+  // 直接 new 会抛 TypeError "Constructor is false"，而 bindSheet 的 options 在首屏 initialRender 里求值，会直接崩在启动阶段。
+  // 这里只探测一次并缓存结果，低版本一律返回 undefined，交给系统默认半模态样式。
+  private cachedSheetMaterial: SystemUiMaterial | undefined = undefined;
+  private sheetMaterialProbed: boolean = false;
+
+  private sheetSystemMaterial(): SystemUiMaterial | undefined {
+    if (this.sheetMaterialProbed) {
+      return this.cachedSheetMaterial;
+    }
+    this.sheetMaterialProbed = true;
+    try {
+      if (uiMaterial.isImmersiveMaterialSupported()) {
+        this.cachedSheetMaterial = new uiMaterial.ImmersiveMaterial();
+      }
+    } catch (e) {
+      console.info('【材质】沉浸光感不可用，半模态退回默认底色: ' + JSON.stringify(e));
+      this.cachedSheetMaterial = undefined;
+    }
+    return this.cachedSheetMaterial;
+  }
+
+  // 有材质时让系统玻璃透出底图；没有材质必须给实心底色，否则半模态内容压在透明底上看不清
+  private sheetBackground(): ResourceColor {
+    if (this.sheetSystemMaterial() !== undefined) {
+      return Color.Transparent;
+    }
+    return this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ? '#F21F1F1F' : '#F2FFFFFF';
+  }
+
   // 同意协议后的既有流程：落盘 + 登录 + 首次数据加载
   private onAgreementAccepted() {
     console.info('【协议检查】同意协议');
@@ -3965,8 +3995,8 @@ struct Index {
       title: { title: '飞手信息' },
       showClose: true,
       dragBar: false,
-      backgroundColor: Color.Transparent,
-      systemMaterial: new uiMaterial.ImmersiveMaterial(),
+      backgroundColor: this.sheetBackground(),
+      systemMaterial: this.sheetSystemMaterial(),
       maskColor: '#26000000',
       onDisappear: () => {
         this.pilotSheetShow = false;

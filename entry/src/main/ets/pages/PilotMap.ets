@@ -234,6 +234,34 @@ struct PilotMap {
     }
   }
 
+  // 沉浸光感是 API 26（HarmonyOS 7.0+）才有的能力：低版本设备上 uiMaterial 模块不存在，
+  // 直接 new 会抛 TypeError "Constructor is false"，这里探测一次并缓存，低版本返回 undefined 走系统默认样式
+  private cachedSheetMaterial: SystemUiMaterial | undefined = undefined;
+  private sheetMaterialProbed: boolean = false;
+
+  private sheetSystemMaterial(): SystemUiMaterial | undefined {
+    if (this.sheetMaterialProbed) {
+      return this.cachedSheetMaterial;
+    }
+    this.sheetMaterialProbed = true;
+    try {
+      if (uiMaterial.isImmersiveMaterialSupported()) {
+        this.cachedSheetMaterial = new uiMaterial.ImmersiveMaterial();
+      }
+    } catch (e) {
+      console.info('【材质】沉浸光感不可用，半模态退回默认底色: ' + JSON.stringify(e));
+      this.cachedSheetMaterial = undefined;
+    }
+    return this.cachedSheetMaterial;
+  }
+
+  private sheetBackground(): ResourceColor {
+    if (this.sheetSystemMaterial() !== undefined) {
+      return Color.Transparent;
+    }
+    return this.isSystemDark() ? '#F21F1F1F' : '#F2FFFFFF';
+  }
+
   // 全屏沉浸：地图铺到状态栏/导航栏下方，状态栏透明只留图标
   private applyImmersive(): void {
     this.applyImmersiveOnce();
@@ -819,8 +847,8 @@ struct PilotMap {
       title: { title: '飞手信息' },
       showClose: true,
       dragBar: false,
-      backgroundColor: Color.Transparent,
-      systemMaterial: new uiMaterial.ImmersiveMaterial(),
+      backgroundColor: this.sheetBackground(),
+      systemMaterial: this.sheetSystemMaterial(),
       maskColor: '#26000000',
       onDisappear: () => {
         this.sheetShow = false;
