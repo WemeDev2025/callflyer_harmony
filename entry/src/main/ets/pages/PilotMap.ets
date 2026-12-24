@@ -1,5 +1,5 @@
 import { MapComponent, mapCommon, map } from '@kit.MapKit';
-import { AsyncCallback, BusinessError } from '@kit.BasicServicesKit';
+import { AsyncCallback, BusinessError, deviceInfo } from '@kit.BasicServicesKit';
 import { common } from '@kit.AbilityKit';
 import { drawing } from '@kit.ArkGraphics2D';
 import { common2D } from '@kit.ArkGraphics2D';
@@ -95,6 +95,8 @@ struct PilotMap {
   aboutToAppear(): void {
     this.sheetShow = false;
     this.selected = null;
+    // 沉浸光感材质必须在首屏 build 之前探测，低版本直接跳过
+    this.probeImmersiveMaterial();
     this.applyImmersive();
     // 职业飞手库/附近飞手卡片上的定位入口会带 targetLat/targetLng 进来
     const params = router.getParams() as Record<string, string>;
@@ -234,24 +236,35 @@ struct PilotMap {
     }
   }
 
-  // 沉浸光感是 API 26（HarmonyOS 7.0+）才有的能力：低版本设备上 uiMaterial 模块不存在，
-  // 直接 new 会抛 TypeError "Constructor is false"，这里探测一次并缓存，低版本返回 undefined 走系统默认样式
+  // 沉浸光感是 API 26（HarmonyOS 7.0+）才有的能力：低版本设备上没有 uiMaterial.ImmersiveMaterial，
+  // 且 release 构建会把探测函数内联进 build，new 一旦在首屏 initialRender 里执行就直接崩启动。
+  // 所以探测只在 aboutToAppear 里做一次，build 只读成员。
   private cachedSheetMaterial: SystemUiMaterial | undefined = undefined;
   private sheetMaterialProbed: boolean = false;
 
-  private sheetSystemMaterial(): SystemUiMaterial | undefined {
+  private probeImmersiveMaterial(): void {
     if (this.sheetMaterialProbed) {
-      return this.cachedSheetMaterial;
+      return;
     }
     this.sheetMaterialProbed = true;
     try {
-      if (uiMaterial.isImmersiveMaterialSupported()) {
+      if (deviceInfo.sdkApiVersion < 26) {
+        console.info('【材质】系统 API ' + deviceInfo.sdkApiVersion + ' < 26，跳过沉浸光感');
+        this.materialSupported = false;
+        return;
+      }
+      this.materialSupported = uiMaterial.isImmersiveMaterialSupported();
+      if (this.materialSupported) {
         this.cachedSheetMaterial = new uiMaterial.ImmersiveMaterial();
       }
     } catch (e) {
-      console.info('【材质】沉浸光感不可用，半模态退回默认底色: ' + JSON.stringify(e));
+      this.materialSupported = false;
       this.cachedSheetMaterial = undefined;
+      console.info('【材质】沉浸光感探测失败，退回系统默认样式: ' + JSON.stringify(e));
     }
+  }
+
+  private sheetSystemMaterial(): SystemUiMaterial | undefined {
     return this.cachedSheetMaterial;
   }
 
@@ -271,7 +284,7 @@ struct PilotMap {
 
   private applyImmersiveOnce(): void {
     try {
-      this.materialSupported = uiMaterial.isImmersiveMaterialSupported();
+      this.materialSupported = this.cachedSheetMaterial !== undefined;
       window.getLastWindow(getContext(this)).then((win: window.Window) => {
         win.setWindowLayoutFullScreen(true);
         const dark = this.isSystemDark();
@@ -848,7 +861,7 @@ struct PilotMap {
       showClose: true,
       dragBar: false,
       backgroundColor: this.sheetBackground(),
-      systemMaterial: this.sheetSystemMaterial(),
+      systemMaterial: this.cachedSheetMaterial,
       maskColor: '#26000000',
       onDisappear: () => {
         this.sheetShow = false;

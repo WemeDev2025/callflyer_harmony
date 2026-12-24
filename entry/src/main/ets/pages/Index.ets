@@ -6,7 +6,7 @@ import display from '@ohos.display';
 import AuthService, { HuaweiUserInfo } from '../service/AuthService';
 import LocationService from '../service/LocationService';
 import { pushService } from '@kit.PushKit';
-import { BusinessError, commonEventManager } from '@kit.BasicServicesKit';
+import { BusinessError, commonEventManager, deviceInfo } from '@kit.BasicServicesKit';
 import { advertising, identifier } from '@kit.AdsKit';
 import { abilityAccessCtrl, common } from '@kit.AbilityKit';
 import type { Context } from '@kit.AbilityKit';
@@ -422,6 +422,8 @@ struct Index {
 
   aboutToAppear() {
     console.info('【协议检查】aboutToAppear called');
+    // 沉浸光感材质必须在这里（首屏 build 之前）探测，低版本会直接跳过
+    this.probeImmersiveMaterial();
 
     // 立即同步获取屏幕尺寸，确保广告遮罩能正确覆盖全屏（在任何异步操作之前）
     try {
@@ -762,7 +764,7 @@ struct Index {
       alignment: DialogAlignment.Center,
       // 蒙层色固定 20% 黑，状态栏用同样的叠加结果，顶部不会留一条亮边
       maskColor: '#33000000',
-      systemMaterial: this.agreementMaterial(),
+      systemMaterial: this.agreementMat,
       buttonDirection: DialogButtonDirection.VERTICAL,
       buttons: [
         {
@@ -869,40 +871,46 @@ struct Index {
     } catch (e) {}
   }
 
-  // 沉浸光感材质：系统/设备不支持时返回 undefined，弹窗自动退回默认样式（不设 backgroundColor/border/shadow，交给材质）
-  private agreementMaterial(): SystemUiMaterial | undefined {
-    try {
-      if (uiMaterial.isImmersiveMaterialSupported()) {
-        console.info('【材质】沉浸光感可用, state=' + uiMaterial.getMaterialInfo().state);
-        return new uiMaterial.ImmersiveMaterial();
-      }
-      console.info('【材质】当前设备不支持沉浸光感，使用默认弹窗样式');
-    } catch (e) {
-      console.info('【材质】沉浸光感不可用: ' + JSON.stringify(e));
+  // 沉浸光感是 API 26（HarmonyOS 7.0+）才有的能力：低版本设备上没有 uiMaterial.ImmersiveMaterial，
+  // release 构建还会把探测函数内联进 build，导致 new 在首屏 initialRender 里执行、异常无法被 catch，
+  // 直接崩在启动阶段（TypeError: Constructor is false）。所以探测放到 aboutToAppear 做一次并缓存，
+  // build 里只读成员变量；低版本一律 undefined，交给系统默认样式。
+  private sheetMat: SystemUiMaterial | undefined = undefined;
+  private agreementMat: SystemUiMaterial | undefined = undefined;
+  private materialProbed: boolean = false;
+
+  private probeImmersiveMaterial(): void {
+    if (this.materialProbed) {
+      return;
     }
-    return undefined;
+    this.materialProbed = true;
+    try {
+      if (deviceInfo.sdkApiVersion < 26) {
+        console.info('【材质】系统 API ' + deviceInfo.sdkApiVersion + ' < 26，跳过沉浸光感');
+        return;
+      }
+      if (uiMaterial.isImmersiveMaterialSupported()) {
+        const material = new uiMaterial.ImmersiveMaterial();
+        this.sheetMat = material;
+        this.agreementMat = material;
+        console.info('【材质】沉浸光感可用, state=' + uiMaterial.getMaterialInfo().state);
+      } else {
+        console.info('【材质】当前设备不支持沉浸光感，使用系统默认样式');
+      }
+    } catch (e) {
+      this.sheetMat = undefined;
+      this.agreementMat = undefined;
+      console.info('【材质】沉浸光感探测失败，退回系统默认样式: ' + JSON.stringify(e));
+    }
   }
 
-  // 沉浸光感是 API 26（HarmonyOS 7.0+）才有的能力：低版本设备上 uiMaterial 整个模块都不存在，
-  // 直接 new 会抛 TypeError "Constructor is false"，而 bindSheet 的 options 在首屏 initialRender 里求值，会直接崩在启动阶段。
-  // 这里只探测一次并缓存结果，低版本一律返回 undefined，交给系统默认半模态样式。
-  private cachedSheetMaterial: SystemUiMaterial | undefined = undefined;
-  private sheetMaterialProbed: boolean = false;
+  // 兼容旧调用点：只返回已探测好的成员，绝不在 build 里 new
+  private agreementMaterial(): SystemUiMaterial | undefined {
+    return this.agreementMat;
+  }
 
   private sheetSystemMaterial(): SystemUiMaterial | undefined {
-    if (this.sheetMaterialProbed) {
-      return this.cachedSheetMaterial;
-    }
-    this.sheetMaterialProbed = true;
-    try {
-      if (uiMaterial.isImmersiveMaterialSupported()) {
-        this.cachedSheetMaterial = new uiMaterial.ImmersiveMaterial();
-      }
-    } catch (e) {
-      console.info('【材质】沉浸光感不可用，半模态退回默认底色: ' + JSON.stringify(e));
-      this.cachedSheetMaterial = undefined;
-    }
-    return this.cachedSheetMaterial;
+    return this.sheetMat;
   }
 
   // 有材质时让系统玻璃透出底图；没有材质必须给实心底色，否则半模态内容压在透明底上看不清
@@ -3996,7 +4004,7 @@ struct Index {
       showClose: true,
       dragBar: false,
       backgroundColor: this.sheetBackground(),
-      systemMaterial: this.sheetSystemMaterial(),
+      systemMaterial: this.sheetMat,
       maskColor: '#26000000',
       onDisappear: () => {
         this.pilotSheetShow = false;
