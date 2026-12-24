@@ -690,6 +690,9 @@ export struct PilotCard {
   // 颜色模式监听（跟随系统深浅色）
   @StorageLink('colorMode') colorMode: ConfigurationConstant.ColorMode = ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
 
+  // 跨页点赞同步：任何页面点赞/取消赞后，本卡片就地刷新（不依赖所在页 onPageShow 与 ForEach 重建）
+  @StorageProp('likeStoreVersion') @Watch('onLikeStoreVersionChanged') likeStoreVersion: number = 0;
+
   // 用户数据
   user: PilotCardData = {
     openid: '',
@@ -786,6 +789,23 @@ export struct PilotCard {
       this.businessScopeLong = businessText.length > 15;
       this.droneModelLong = droneText.length > 12;
     }
+  }
+
+  // LikeStore 版本变化：用最新点赞态直接刷新本卡片
+  onLikeStoreVersionChanged(): void {
+    const state = LikeStore.get(this.user.openid);
+    if (state === undefined) {
+      return;
+    }
+    if (this.internalLikedByMe === state.likedByMe && this.internalLikeCount === state.likeCount) {
+      return;
+    }
+    // 内部状态与 user 一起改，避免下次点击时被 user 的旧值覆盖
+    this.internalLikedByMe = state.likedByMe;
+    this.internalLikeCount = state.likeCount;
+    this.user.likedByMe = state.likedByMe;
+    this.user.likeCount = state.likeCount;
+    console.info('【点赞同步】卡片就地刷新: ' + this.user.openid + ' liked=' + state.likedByMe + ' count=' + state.likeCount);
   }
 
   isSquareTag(): boolean {
